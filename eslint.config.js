@@ -6,6 +6,7 @@ import globals from "globals";
 
 export default [
   { ignores: ["dist"] },
+  { files: ["api/**/*.js", "server/**/*.js", "scripts/**/*.js", "test/**/*.js", "drizzle.config.js"], languageOptions: { globals: globals.node } },
   {
     files: ["**/*.{js,jsx}"],
     languageOptions: {

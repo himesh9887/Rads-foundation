@@ -48,9 +48,14 @@ export default function ContactForm() {
     }
 
     setStatus("submitting");
-    await contactService.sendMessage(form);
-    setStatus("success");
-    setForm(initialForm);
+    try {
+      await contactService.sendMessage(form);
+      setStatus("success");
+      setForm(initialForm);
+    } catch (error) {
+      setErrors({ submit: error.message || "Unable to send your message right now." });
+      setStatus("idle");
+    }
   };
 
   if (status === "success") {
@@ -62,8 +67,8 @@ export default function ContactForm() {
         <CheckCircle2 className="text-orange-500" size={40} />
         <p className="text-lg font-bold text-navy-900">Message received</p>
         <p className="max-w-sm text-sm text-navy-600">
-          Thank you for reaching out. Your message has been recorded on this
-          device. Since a backend/email service isn't connected yet, our team
+          Thank you for reaching out. Your message has been submitted securely.
+          Our team will follow up; for urgent matters,
           will follow up once that integration is live — for urgent matters,
           please call or email us directly.
         </p>
@@ -137,6 +142,7 @@ export default function ContactForm() {
       <Button type="submit" size="lg" icon={Send} disabled={status === "submitting"}>
         {status === "submitting" ? "Sending..." : "Send Message"}
       </Button>
+      {errors.submit && <p role="alert" className="text-sm font-medium text-red-600">{errors.submit}</p>}
     </form>
   );
 }

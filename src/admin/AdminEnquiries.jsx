@@ -1,0 +1,3 @@
+import CollectionManager from "./components/CollectionManager";
+const seed = [{ id: "enquiry_1", name: "Kavya Iyer", email: "kavya@example.test", subject: "Volunteer enquiry", status: "New" }, { id: "enquiry_2", name: "Dev Patel", email: "dev@example.test", subject: "Programme partnership", status: "In Progress" }, { id: "enquiry_3", name: "Riya Bose", email: "riya@example.test", subject: "Donation question", status: "Resolved" }];
+export default function AdminEnquiries() { return <CollectionManager title="Contact enquiries" name="enquiries" description="Mock contact messages for workflow testing. No real messages or notes are stored." fields={["name", "email", "subject"]} seed={seed} />; }

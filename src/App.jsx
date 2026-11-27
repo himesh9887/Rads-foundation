@@ -1,7 +1,9 @@
 import { lazy, Suspense } from "react";
-import { Routes, Route } from "react-router-dom";
+import { Navigate, Routes, Route } from "react-router-dom";
 import Layout from "./components/layout/Layout";
 import Loader from "./components/ui/Loader";
+import { AdminAuthProvider } from "./admin/auth/AdminAuthContext";
+import AdminProtectedRoute from "./admin/auth/AdminProtectedRoute";
 
 const Home = lazy(() => import("./pages/Home"));
 const About = lazy(() => import("./pages/About"));
@@ -22,11 +24,49 @@ const Contact = lazy(() => import("./pages/Contact"));
 const PrivacyPolicy = lazy(() => import("./pages/PrivacyPolicy"));
 const Terms = lazy(() => import("./pages/Terms"));
 const NotFound = lazy(() => import("./pages/NotFound"));
+const AdminLayout = lazy(() => import("./admin/AdminLayout"));
+const AdminLogin = lazy(() => import("./admin/AdminLogin"));
+const AdminDashboard = lazy(() => import("./admin/AdminDashboard"));
+const AdminDonations = lazy(() => import("./admin/AdminDonations"));
+const AdminDonors = lazy(() => import("./admin/AdminDonors"));
+const AdminGallery = lazy(() => import("./admin/AdminGallery"));
+const AdminContent = lazy(() => import("./admin/AdminContent"));
+const AdminProfile = lazy(() => import("./admin/AdminProfile"));
+const AdminCampaigns = lazy(() => import("./admin/AdminCampaigns"));
+const AdminEvents = lazy(() => import("./admin/AdminEvents"));
+const AdminPrograms = lazy(() => import("./admin/AdminPrograms"));
+const AdminEnquiries = lazy(() => import("./admin/AdminEnquiries"));
+const AdminReports = lazy(() => import("./admin/AdminReports"));
+const AdminSettings = lazy(() => import("./admin/AdminSettings"));
+const AdminActivityLogs = lazy(() => import("./admin/AdminActivityLogs"));
+const AdminDonationDetails = lazy(() => import("./admin/AdminDonationDetails"));
+const AdminDonorDetails = lazy(() => import("./admin/AdminDonorDetails"));
 
 export default function App() {
   return (
-    <Suspense fallback={<Loader fullScreen label="Loading page" />}>
+    <AdminAuthProvider><Suspense fallback={<Loader fullScreen label="Loading page" />}>
       <Routes>
+        <Route path="/admin/login" element={<AdminLogin />} />
+        <Route element={<AdminProtectedRoute />}>
+        <Route path="/admin" element={<AdminLayout />}>
+          <Route index element={<Navigate to="dashboard" replace />} />
+          <Route path="dashboard" element={<AdminDashboard />} />
+          <Route path="donations" element={<AdminDonations />} />
+          <Route path="donations/:id" element={<AdminDonationDetails />} />
+          <Route path="donors" element={<AdminDonors />} />
+          <Route path="donors/:id" element={<AdminDonorDetails />} />
+          <Route path="campaigns" element={<AdminCampaigns />} />
+          <Route path="gallery" element={<AdminGallery />} />
+          <Route path="content" element={<AdminContent />} />
+          <Route path="events" element={<AdminEvents />} />
+          <Route path="programs" element={<AdminPrograms />} />
+          <Route path="enquiries" element={<AdminEnquiries />} />
+          <Route path="reports" element={<AdminReports />} />
+          <Route path="settings" element={<AdminSettings />} />
+          <Route path="profile" element={<AdminProfile />} />
+          <Route path="activity-logs" element={<AdminActivityLogs />} />
+        </Route>
+        </Route>
         <Route element={<Layout />}>
           <Route path="/" element={<Home />} />
           <Route path="/about" element={<About />} />
@@ -49,6 +89,6 @@ export default function App() {
           <Route path="*" element={<NotFound />} />
         </Route>
       </Routes>
-    </Suspense>
+    </Suspense></AdminAuthProvider>
   );
 }
