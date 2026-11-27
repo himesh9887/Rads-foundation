@@ -1,9 +1,9 @@
+import { apiRequest } from "./apiClient";
+
 let csrfToken = null;
 
 async function request(path, options = {}) {
-  const response = await fetch(path, { credentials: "include", headers: { "Content-Type": "application/json", ...(csrfToken ? { "X-CSRF-Token": csrfToken } : {}), ...options.headers }, ...options });
-  const payload = response.status === 204 ? null : await response.json().catch(() => ({}));
-  if (!response.ok) { const error = new Error(payload.message || "The request could not be completed."); error.status = response.status; throw error; }
+  const payload = await apiRequest(path, { headers: { "Content-Type": "application/json", ...(csrfToken ? { "X-CSRF-Token": csrfToken } : {}), ...options.headers }, ...options });
   if (payload?.csrfToken) csrfToken = payload.csrfToken;
   return payload;
 }

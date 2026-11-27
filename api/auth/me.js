@@ -1,1 +1,1 @@
-export { default } from "./session.js";
+export { default } from "../../backend/api/auth/me.js";

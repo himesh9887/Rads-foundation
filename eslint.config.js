@@ -5,8 +5,8 @@ import reactRefresh from "eslint-plugin-react-refresh";
 import globals from "globals";
 
 export default [
-  { ignores: ["dist"] },
-  { files: ["api/**/*.js", "server/**/*.js", "scripts/**/*.js", "test/**/*.js", "drizzle.config.js"], languageOptions: { globals: globals.node } },
+  { ignores: ["dist", "frontend/dist", "frontend/dist/**"] },
+  { files: ["api/**/*.js", "backend/**/*.js", "scripts/**/*.js", "test/**/*.js", "drizzle.config.js"], languageOptions: { globals: globals.node } },
   {
     files: ["**/*.{js,jsx}"],
     languageOptions: {

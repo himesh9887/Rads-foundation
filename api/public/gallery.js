@@ -1,5 +1,1 @@
-import { and, asc, eq, ilike } from "drizzle-orm";
-import { galleryItems, mediaAssets } from "../../server/db/schema.js";
-import { db } from "../../server/db/client.js";
-import { json, methodNotAllowed, withErrors } from "../../server/http.js";
-export default withErrors(async (request, response) => { if (request.method !== "GET") return methodNotAllowed(response, ["GET"]); const search = String(request.query.search || "").trim(); const where = search ? and(eq(galleryItems.status, "published"), ilike(galleryItems.title, `%${search.replace(/[%_]/g, "")}%`)) : eq(galleryItems.status, "published"); const items = await db().select({ id: galleryItems.id, title: galleryItems.title, shortDescription: galleryItems.shortDescription, altText: galleryItems.altText, type: mediaAssets.type, url: mediaAssets.secureUrl, thumbnailUrl: mediaAssets.thumbnailUrl, activityDate: galleryItems.activityDate }).from(galleryItems).innerJoin(mediaAssets, eq(galleryItems.mediaId, mediaAssets.id)).where(where).orderBy(asc(galleryItems.displayOrder)).limit(48); json(response, 200, { items }); });
+export { default } from "../../backend/api/public/gallery.js";

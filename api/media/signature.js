@@ -1,5 +1,1 @@
-import crypto from "node:crypto";
-import { requireAdmin } from "../../server/auth.js";
-import { getCloudinaryEnv } from "../../server/env.js";
-import { bodyJson, json, methodNotAllowed, noStore, withErrors } from "../../server/http.js";
-export default withErrors(async (request, response) => { noStore(response); if (request.method !== "POST") return methodNotAllowed(response, ["POST"]); await requireAdmin(request, response, { csrf: true }); const body = await bodyJson(request); const type = body.type === "video" ? "video" : "image"; const env = getCloudinaryEnv(); const timestamp = Math.floor(Date.now() / 1000); const folder = `rads/${type}s`; const signature = crypto.createHash("sha1").update(`folder=${folder}&timestamp=${timestamp}${env.cloudinary.apiSecret}`).digest("hex"); json(response, 200, { timestamp, folder, signature, apiKey: env.cloudinary.apiKey, cloudName: env.cloudinary.cloudName, resourceType: type, maxBytes: type === "video" ? env.maxVideoBytes : env.maxImageBytes }); });
+export { default } from "../../backend/api/media/signature.js";

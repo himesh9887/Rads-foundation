@@ -1,18 +1,19 @@
 {
   "name": "rads-foundation",
   "private": true,
+  "workspaces": ["frontend", "backend"],
   "version": "1.0.0",
   "type": "module",
   "description": "Rural Area Development Society (RADS) - Official Foundation Website",
   "scripts": {
-    "dev": "vite",
-    "build": "vite build",
-    "preview": "vite preview",
+    "dev": "npm.cmd --prefix frontend run dev",
+    "build": "npm.cmd --prefix frontend run build",
+    "preview": "npm.cmd --prefix frontend run preview",
     "lint": "eslint .",
-    "test": "node --test test/**/*.test.js",
+    "test": "node --test backend/tests/**/*.test.js",
     "db:generate": "drizzle-kit generate --config=drizzle.config.js",
     "db:migrate": "drizzle-kit migrate --config=drizzle.config.js",
-    "seed:admin": "node --env-file=.env scripts/seed-admin.js"
+    "seed:admin": "node --env-file=.env backend/db/seeds/seed-admin.js"
   },
   "dependencies": {
     "@neondatabase/serverless": "^1.0.2",

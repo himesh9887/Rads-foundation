@@ -1,7 +1,7 @@
 import { eq } from "drizzle-orm";
-import { db } from "../server/db/client.js";
-import { adminUsers } from "../server/db/schema.js";
-import { passwordHash } from "../server/auth.js";
+import { db } from "../../server/db/client.js";
+import { adminUsers } from "../../server/db/schema.js";
+import { passwordHash } from "../../server/auth.js";
 
 const loginId = process.env.ADMIN_LOGIN_ID?.trim();
 const password = process.env.ADMIN_INITIAL_PASSWORD;
