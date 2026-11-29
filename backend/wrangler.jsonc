@@ -1,0 +1,41 @@
+// Wrangler configuration for RADS Foundation Cloudflare Worker
+// https://developers.cloudflare.com/workers/wrangler/configuration/
+{
+  "name": "rads-foundation",
+  "main": "worker/index.js",
+  "compatibility_date": "2024-11-01",
+  "compatibility_flags": ["nodejs_compat"],
+
+  // Static assets: Cloudflare serves the React build from frontend/dist
+  "assets": {
+    "directory": "../frontend/dist",
+    "binding": "ASSETS",
+    "not_found_handling": "single-page-application"
+  },
+
+  // Environment variables for LOCAL development only.
+  // For production, use: wrangler secret put DATABASE_URL
+  // NEVER commit secrets here — this file is committed to git.
+  // Local overrides come from .dev.vars (which is in .gitignore).
+  "vars": {
+    "ENVIRONMENT": "development",
+    "MAX_IMAGE_SIZE_MB": "10",
+    "MAX_VIDEO_SIZE_MB": "100"
+  },
+
+  // Environments
+  "env": {
+    "production": {
+      "vars": {
+        "ENVIRONMENT": "production",
+        "MAX_IMAGE_SIZE_MB": "10",
+        "MAX_VIDEO_SIZE_MB": "100"
+      }
+    }
+  },
+
+  // Worker placement - auto for free tier
+  "placement": {
+    "mode": "smart"
+  }
+}

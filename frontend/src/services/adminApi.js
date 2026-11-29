@@ -12,6 +12,7 @@ export const adminApi = {
   login: (loginId, password) => request("/api/auth/login", { method: "POST", body: JSON.stringify({ loginId, password }) }),
   me: () => request("/api/auth/me"),
   logout: () => request("/api/auth/logout", { method: "POST", body: "{}" }),
+  changePassword: (currentPassword, newPassword) => request("/api/auth/change-password", { method: "POST", body: JSON.stringify({ currentPassword, newPassword }) }),
   list: (resource, params = {}) => request(`/api/admin/${resource}?${new URLSearchParams(params)}`),
   create: (resource, data) => request(`/api/admin/${resource}`, { method: "POST", body: JSON.stringify(data) }),
   update: (resource, id, data) => request(`/api/admin/${resource}/${id}`, { method: "PATCH", body: JSON.stringify(data) }),

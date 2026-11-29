@@ -1,14 +1,22 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Container from "../ui/Container";
 import SectionHeading from "../ui/SectionHeading";
 import Button from "../ui/Button";
 import GalleryCard from "../gallery/GalleryCard";
 import GalleryLightbox from "../gallery/GalleryLightbox";
-import { galleryItems } from "../../data/gallery";
+import { apiRequest } from "../../services/apiClient";
 
 export default function GalleryPreview() {
   const [activeIndex, setActiveIndex] = useState(null);
-  const preview = galleryItems.slice(0, 8);
+  const [preview, setPreview] = useState([]);
+
+  useEffect(() => {
+    let mounted = true;
+    apiRequest("/api/public/gallery?placement=home&pageSize=8")
+      .then((data) => mounted && setPreview(data.items.map(({ item, media, category }) => ({ id: item.id, title: item.title, type: media?.type, src: media?.secureUrl, poster: media?.thumbnailUrl || undefined, category: category?.name || "Other" })).filter((item) => item.src)))
+      .catch(() => mounted && setPreview([]));
+    return () => { mounted = false; };
+  }, []);
 
   return (
     <section className="bg-navy-50/50 py-16 sm:py-20 lg:py-28">

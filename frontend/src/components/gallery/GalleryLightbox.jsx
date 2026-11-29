@@ -2,7 +2,6 @@ import { useEffect, useRef } from "react";
 import { createPortal } from "react-dom";
 import { AnimatePresence, motion } from "framer-motion";
 import { X, ChevronLeft, ChevronRight } from "lucide-react";
-import ThemedVisual from "../ui/ThemedVisual";
 
 export default function GalleryLightbox({ items, activeIndex, onClose, onNavigate }) {
   const closeButtonRef = useRef(null);
@@ -66,13 +65,11 @@ export default function GalleryLightbox({ items, activeIndex, onClose, onNavigat
             transition={{ duration: 0.2 }}
             className="flex w-full max-w-2xl flex-col items-center"
           >
-            <ThemedVisual
-              theme={activeItem?.theme}
-              seed={activeItem?.seed}
-              alt={activeItem?.title}
-              className="aspect-square w-full max-w-md"
-              iconSize={90}
-            />
+            {activeItem?.type === "video" ? (
+              <video src={activeItem.src} poster={activeItem.poster} controls autoPlay className="max-h-[70vh] w-full max-w-4xl rounded-xl bg-black" />
+            ) : (
+              <img src={activeItem?.src} alt={activeItem?.title} className="max-h-[70vh] w-full max-w-4xl rounded-xl object-contain" />
+            )}
             <p className="mt-4 text-center text-sm font-semibold text-white sm:text-base">
               {activeItem?.title}
             </p>

@@ -1,35 +1,18 @@
-/**
- * Gallery items rendered via the themed illustration system
- * (see src/utils/media.js). Replace `theme`/`seed` driven visuals
- * with real photos by wiring an `imageKey` into IMAGE_SOURCES.
- */
-export const galleryCategories = [
-  "All",
-  "Education",
-  "Healthcare",
-  "Food Relief",
-  "Women Empowerment",
-  "Community",
-  "Events",
-];
+// Curated RADS Foundation media supplied by the organisation. These files are
+// served from /public so they remain easy to replace with CMS-managed media.
+export const galleryCategories = ["All", "Healthcare", "Food Relief", "Community", "Events", "Videos"];
 
 export const galleryItems = [
-  { id: "g1", category: "Education", theme: "education", seed: 1, title: "Free tuition classes for village children" },
-  { id: "g2", category: "Education", theme: "education", seed: 2, title: "Distribution of school books and bags" },
-  { id: "g3", category: "Education", theme: "education", seed: 3, title: "Scholarship award ceremony" },
-  { id: "g4", category: "Healthcare", theme: "healthcare", seed: 1, title: "Free health check-up camp" },
-  { id: "g5", category: "Healthcare", theme: "healthcare", seed: 2, title: "Maternal health awareness session" },
-  { id: "g6", category: "Healthcare", theme: "healthcare", seed: 3, title: "Medicine distribution drive" },
-  { id: "g7", category: "Food Relief", theme: "food", seed: 1, title: "Monthly ration kit distribution" },
-  { id: "g8", category: "Food Relief", theme: "food", seed: 2, title: "Community kitchen serving hot meals" },
-  { id: "g9", category: "Food Relief", theme: "food", seed: 3, title: "Emergency relief camp during floods" },
-  { id: "g10", category: "Women Empowerment", theme: "women", seed: 1, title: "Tailoring and handicraft training" },
-  { id: "g11", category: "Women Empowerment", theme: "women", seed: 2, title: "Self-help group savings meeting" },
-  { id: "g12", category: "Women Empowerment", theme: "women", seed: 3, title: "Micro-enterprise support workshop" },
-  { id: "g13", category: "Community", theme: "community", seed: 1, title: "Village community centre gathering" },
-  { id: "g14", category: "Community", theme: "community", seed: 2, title: "Local leadership training session" },
-  { id: "g15", category: "Community", theme: "rural", seed: 1, title: "Clean water access initiative" },
-  { id: "g16", category: "Events", theme: "community", seed: 3, title: "Annual foundation day celebration" },
-  { id: "g17", category: "Events", theme: "education", seed: 4, title: "Volunteer appreciation event" },
-  { id: "g18", category: "Events", theme: "women", seed: 4, title: "Women's day celebration drive" },
+  { id: "g-blood-donation", category: "Healthcare", type: "image", src: "/media/rads/blood-donation.jpeg", title: "Blood donation drive" },
+  { id: "g-health-team", category: "Healthcare", type: "image", src: "/media/rads/community-team.jpeg", title: "RADS volunteers at a health facility" },
+  { id: "g-relief-vehicle", category: "Food Relief", type: "image", src: "/media/rads/relief-vehicle.jpeg", title: "Relief supplies prepared for distribution" },
+  { id: "g-relief-team", category: "Food Relief", type: "image", src: "/media/rads/relief-team.jpeg", title: "RADS volunteers supporting a relief activity" },
+  { id: "g-relief-volunteers", category: "Food Relief", type: "image", src: "/media/rads/relief-volunteers.jpeg", title: "Volunteer team during community outreach" },
+  { id: "g-meal-service", category: "Food Relief", type: "image", src: "/media/rads/meal-service.jpeg", title: "Community meal service" },
+  { id: "g-food-relief", category: "Food Relief", type: "image", src: "/media/rads/food-relief.jpeg", title: "Serving meals in the community" },
+  { id: "g-community-event", category: "Events", type: "image", src: "/media/rads/community-event.jpeg", title: "Community gathering" },
+  { id: "g-community-team", category: "Community", type: "image", src: "/media/rads/community-team.jpeg", title: "RADS community team" },
+  { id: "g-activity-video-1", category: "Videos", type: "video", src: "/media/rads/activity-01.mp4", poster: "/media/rads/community-event.jpeg", title: "RADS activity highlights" },
+  { id: "g-activity-video-2", category: "Videos", type: "video", src: "/media/rads/activity-02.mp4", poster: "/media/rads/food-relief.jpeg", title: "Community outreach highlights" },
+  { id: "g-activity-video-3", category: "Videos", type: "video", src: "/media/rads/activity-03.mp4", poster: "/media/rads/relief-vehicle.jpeg", title: "RADS field activity" },
 ];

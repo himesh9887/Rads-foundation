@@ -6,8 +6,14 @@ import tailwindcss from "@tailwindcss/vite";
 export default defineConfig({
   plugins: [react(), tailwindcss()],
   server: {
-    port: 5173,
+    port: Number(process.env.PORT || 5173),
     open: false,
+    proxy: {
+      "/api": {
+        target: process.env.VITE_LOCAL_API_ORIGIN || "http://localhost:3000",
+        changeOrigin: true,
+      },
+    },
   },
   build: {
     outDir: "dist",

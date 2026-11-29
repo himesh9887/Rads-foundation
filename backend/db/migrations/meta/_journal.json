@@ -8,6 +8,27 @@
       "when": 1795783343604,
       "tag": "0000_round_terror",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1795783343605,
+      "tag": "0001_admin_password_change_required",
+      "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1795783343606,
+      "tag": "0002_gallery_placements",
+      "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1795783343607,
+      "tag": "0003_seed_gallery_categories",
+      "breakpoints": true
     }
   ]
 }

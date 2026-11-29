@@ -41,12 +41,13 @@ const AdminSettings = lazy(() => import("./admin/AdminSettings"));
 const AdminActivityLogs = lazy(() => import("./admin/AdminActivityLogs"));
 const AdminDonationDetails = lazy(() => import("./admin/AdminDonationDetails"));
 const AdminDonorDetails = lazy(() => import("./admin/AdminDonorDetails"));
+const AdminNotFound = lazy(() => import("./admin/AdminNotFound"));
 
 export default function App() {
   return (
     <AdminAuthProvider><Suspense fallback={<Loader fullScreen label="Loading page" />}>
       <Routes>
-        <Route path="/admin/login" element={<AdminLogin />} />
+        <Route path="/admin/login" element={import.meta.env.DEV ? <Navigate to="/admin/dashboard" replace /> : <AdminLogin />} />
         <Route element={<AdminProtectedRoute />}>
         <Route path="/admin" element={<AdminLayout />}>
           <Route index element={<Navigate to="dashboard" replace />} />
@@ -65,6 +66,7 @@ export default function App() {
           <Route path="settings" element={<AdminSettings />} />
           <Route path="profile" element={<AdminProfile />} />
           <Route path="activity-logs" element={<AdminActivityLogs />} />
+          <Route path="*" element={<AdminNotFound />} />
         </Route>
         </Route>
         <Route element={<Layout />}>

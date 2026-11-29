@@ -1,0 +1,19 @@
+# Local development secrets for Wrangler.
+# This file is loaded by `wrangler dev` automatically.
+# Copy it to .dev.vars and supply your own values. Never commit .dev.vars.
+
+DATABASE_URL=postgresql://USER:PASSWORD@YOUR_NEON_HOST/DATABASE?sslmode=require
+SESSION_SECRET=replace-with-a-random-secret-of-at-least-32-characters
+APP_URL=http://localhost:5173
+# Legacy emergency-only local resolver bridge. The Worker connects to Neon
+# directly by default. Only set LOCAL_NEON_PROXY_ENABLED=true after confirming
+# a direct local Worker DNS failure, then start dev:neon-proxy separately.
+NEON_HTTP_PROXY_URL=
+LOCAL_NEON_PROXY_ENABLED=false
+CLOUDINARY_CLOUD_NAME=
+CLOUDINARY_API_KEY=
+CLOUDINARY_API_SECRET=
+MAX_IMAGE_SIZE_MB=10
+MAX_VIDEO_SIZE_MB=100
+# Opt in only for local Wrangler development. Production always requires login.
+LOCAL_ADMIN_BYPASS=false

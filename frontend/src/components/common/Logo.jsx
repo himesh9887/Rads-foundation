@@ -1,5 +1,4 @@
 import { Link } from "react-router-dom";
-import { HeartHandshake } from "lucide-react";
 
 /**
  * Text-based fallback brand mark. Replace the icon/wordmark below with a
@@ -13,9 +12,7 @@ export default function Logo({ light = false, compact = false, className = "" })
       className={`group flex items-center gap-2.5 ${className}`}
       aria-label="Rural Area Development Society — Home"
     >
-      <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-orange-500 text-white shadow-soft transition-transform group-hover:scale-105">
-        <HeartHandshake size={22} strokeWidth={2.2} />
-      </span>
+      <img src="/media/rads/logo.jpeg" alt="RADS logo" className="h-10 w-10 shrink-0 rounded-full object-cover shadow-soft transition-transform group-hover:scale-105" />
       <span className="flex flex-col leading-none">
         <span
           className={`text-lg font-extrabold tracking-tight ${

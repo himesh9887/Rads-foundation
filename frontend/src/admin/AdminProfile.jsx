@@ -1,11 +1,91 @@
 import { useState } from "react";
-import { KeyRound, Save, UserRound } from "lucide-react";
-import { demoAdmin } from "./mock/adminMockData";
-import { DemoNotice, PageHeader } from "./components/AdminUI";
+import { KeyRound, UserRound } from "lucide-react";
+import { adminApi } from "../services/adminApi";
+import { useAdminAuth } from "./auth/AdminAuthContext";
+import { PageHeader } from "./components/AdminUI";
 
 export default function AdminProfile() {
-  const [profile, setProfile] = useState({ name: demoAdmin.name, email: demoAdmin.email }); const [passwords, setPasswords] = useState({ current: "", next: "", confirm: "" }); const [notice, setNotice] = useState("");
-  function saveProfile(event) { event.preventDefault(); setNotice("Profile preview updated for this page only. No account is changed until the secure backend is built."); }
-  function changePassword(event) { event.preventDefault(); if (!passwords.current || !passwords.next || passwords.next !== passwords.confirm) { setNotice("For this prototype, enter matching non-empty new passwords to test the form validation."); return; } setPasswords({ current: "", next: "", confirm: "" }); setNotice("Password was not stored or changed. Secure password updates require the backend."); }
-  return <div className="space-y-6"><PageHeader title="My profile" description="Profile and password-management UI only; this prototype does not authenticate or persist any account data." /><DemoNotice />{notice && <p role="status" className="rounded-xl border border-navy-100 bg-navy-50 px-4 py-3 text-sm text-navy-700">{notice}</p>}<div className="grid gap-6 xl:grid-cols-2"><form onSubmit={saveProfile} className="rounded-2xl border border-navy-100 bg-white p-5 shadow-soft sm:p-6"><div className="flex items-center gap-3"><span className="flex h-11 w-11 items-center justify-center rounded-xl bg-orange-50 text-orange-600"><UserRound size={21} /></span><div><h2 className="font-extrabold">Admin details</h2><p className="text-sm text-navy-500">Browser-only preview</p></div></div><label className="mt-6 block text-sm font-bold text-navy-700">Display name<input value={profile.name} onChange={(e) => setProfile({ ...profile, name: e.target.value })} className="mt-2 min-h-12 w-full rounded-xl border px-4 text-sm outline-none focus:border-orange-500" /></label><label className="mt-5 block text-sm font-bold text-navy-700">Email address<input type="email" value={profile.email} onChange={(e) => setProfile({ ...profile, email: e.target.value })} className="mt-2 min-h-12 w-full rounded-xl border px-4 text-sm outline-none focus:border-orange-500" /></label><button className="mt-5 inline-flex items-center gap-2 rounded-xl bg-navy-900 px-4 py-2.5 text-sm font-bold text-white hover:bg-navy-700"><Save size={17} /> Save profile preview</button></form><form onSubmit={changePassword} className="rounded-2xl border border-navy-100 bg-white p-5 shadow-soft sm:p-6"><div className="flex items-center gap-3"><span className="flex h-11 w-11 items-center justify-center rounded-xl bg-orange-50 text-orange-600"><KeyRound size={21} /></span><div><h2 className="font-extrabold">Change password</h2><p className="text-sm text-navy-500">No password is stored in localStorage.</p></div></div>{[["current", "Current password"], ["next", "New password"], ["confirm", "Confirm new password"]].map(([field, label]) => <label key={field} className="mt-5 block text-sm font-bold text-navy-700">{label}<input type="password" autoComplete="new-password" value={passwords[field]} onChange={(e) => setPasswords({ ...passwords, [field]: e.target.value })} className="mt-2 min-h-12 w-full rounded-xl border px-4 text-sm outline-none focus:border-orange-500" /></label>)}<button className="mt-5 inline-flex items-center gap-2 rounded-xl bg-orange-500 px-4 py-2.5 text-sm font-bold text-white shadow-soft hover:bg-orange-600"><KeyRound size={17} /> Test password form</button></form></div></div>;
+  const { admin, clear } = useAdminAuth();
+  const [profile] = useState({ email: admin?.loginId || "" });
+  const [passwords, setPasswords] = useState({ current: "", next: "", confirm: "" });
+  const [notice, setNotice] = useState("");
+
+  async function changePassword(event) {
+    event.preventDefault();
+    if (!passwords.current || !passwords.next || passwords.next !== passwords.confirm) {
+      setNotice("Enter your current password and matching new passwords.");
+      return;
+    }
+    try {
+      await adminApi.changePassword(passwords.current, passwords.next);
+      clear();
+      setPasswords({ current: "", next: "", confirm: "" });
+      setNotice("Password changed successfully. Sign in with your new password.");
+    } catch (error) {
+      setNotice(error.message || "Password could not be changed.");
+    }
+  }
+
+  return (
+    <div className="space-y-6">
+      <PageHeader title="My profile" description="Account credentials are managed securely by the backend." />
+      {admin?.passwordChangeRequired && (
+        <p role="alert" className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm font-bold text-amber-800">
+          You must change the initial password before continuing.
+        </p>
+      )}
+      {notice && (
+        <p role="status" className="rounded-xl border border-navy-100 bg-navy-50 px-4 py-3 text-sm text-navy-700">
+          {notice}
+        </p>
+      )}
+      <div className="grid gap-6 xl:grid-cols-2">
+        <section className="rounded-2xl border border-navy-100 bg-white p-5 shadow-soft sm:p-6">
+          <div className="flex items-center gap-3">
+            <UserRound size={21} />
+            <div>
+              <h2 className="font-extrabold">Admin details</h2>
+              <p className="text-sm text-navy-500">Database-backed account</p>
+            </div>
+          </div>
+          <label className="mt-6 block text-sm font-bold text-navy-700">
+            Login ID
+            <input
+              value={profile.email}
+              readOnly
+              className="mt-2 min-h-12 w-full rounded-xl border px-4 text-sm outline-none"
+            />
+          </label>
+        </section>
+        <form onSubmit={changePassword} className="rounded-2xl border border-navy-100 bg-white p-5 shadow-soft sm:p-6">
+          <div className="flex items-center gap-3">
+            <KeyRound size={21} />
+            <div>
+              <h2 className="font-extrabold">Change password</h2>
+              <p className="text-sm text-navy-500">Minimum 12 characters.</p>
+            </div>
+          </div>
+          {[
+            ["current", "Current password"],
+            ["next", "New password"],
+            ["confirm", "Confirm new password"],
+          ].map(([field, label]) => (
+            <label key={field} className="mt-5 block text-sm font-bold text-navy-700">
+              {label}
+              <input
+                type="password"
+                autoComplete={field === "current" ? "current-password" : "new-password"}
+                value={passwords[field]}
+                onChange={(event) => setPasswords({ ...passwords, [field]: event.target.value })}
+                className="mt-2 min-h-12 w-full rounded-xl border px-4 text-sm outline-none"
+              />
+            </label>
+          ))}
+          <button className="mt-5 inline-flex items-center gap-2 rounded-xl bg-orange-500 px-4 py-2.5 text-sm font-bold text-white">
+            <KeyRound size={17} /> Change password
+          </button>
+        </form>
+      </div>
+    </div>
+  );
 }

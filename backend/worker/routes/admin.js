@@ -1,0 +1,370 @@
+/**
+ * Admin route handler: /api/admin/*
+ * All routes require authentication + CSRF for mutations.
+ */
+
+import { count, desc, eq, ilike, sql } from "drizzle-orm";
+import { getCloudinaryEnv } from "../utils/env.js";
+
+async function sha1hex(message) {
+  const encoder = new TextEncoder();
+  const data = encoder.encode(message);
+  const hashBuffer = await crypto.subtle.digest("SHA-1", data);
+  return Array.from(new Uint8Array(hashBuffer)).map((b) => b.toString(16).padStart(2, "0")).join("");
+}
+import {
+  activityLogs,
+  campaigns,
+  donors,
+  donations,
+  enquiries,
+  enquiryNotes,
+  donationNotes,
+  events,
+  galleryItems,
+  galleryCategories,
+  mediaAssets,
+  programs,
+  websiteContent,
+} from "../../server/db/schema.js";
+import { db } from "../utils/db.js";
+import { requireAdmin } from "../auth/session.js";
+import { logActivity } from "../utils/activity.js";
+import { json, methodNotAllowed, withErrors, throwError } from "../utils/response.js";
+import { bodyJson, getQuery, getPathSegments, parsePagination } from "../utils/request.js";
+import { donationSchema, parse } from "../utils/validation.js";
+
+const resources = {
+  campaigns,
+  donors,
+  donations,
+  events,
+  programs,
+  enquiries,
+  gallery: galleryItems,
+  "gallery-categories": galleryCategories,
+  content: websiteContent,
+  media: mediaAssets,
+  "activity-logs": activityLogs,
+  "enquiry-notes": enquiryNotes,
+  "donation-notes": donationNotes,
+};
+
+const writableFields = {
+  campaigns: ["title", "slug", "description", "targetPaise", "category", "coverMediaId", "startDate", "endDate", "status", "displayOrder"],
+  donors: ["fullName", "email", "mobile", "address", "city", "state", "pinCode", "consentAt"],
+  events: ["title", "slug", "description", "eventAt", "location", "category", "mediaId", "status"],
+  programs: ["title", "slug", "shortDescription", "description", "category", "mediaId", "status", "displayOrder"],
+  enquiries: ["status"],
+  "enquiry-notes": ["note"],
+  "donation-notes": ["note"],
+  gallery: ["mediaId", "categoryId", "title", "shortDescription", "fullDescription", "altText", "activityDate", "location", "tags", "placements", "featured", "status", "displayOrder"],
+  "gallery-categories": ["name", "slug"],
+  content: ["section", "contentKey", "value", "status"],
+  media: ["type", "cloudinaryPublicId", "secureUrl", "thumbnailUrl", "bytes", "mimeType", "durationSeconds"],
+  donations: ["donorId", "campaignId", "paymentMethod", "paymentReference", "upiTransactionReference", "adminNotes"],
+};
+
+function safeFields(resource, body) {
+  return Object.fromEntries(
+    (writableFields[resource] || [])
+      .filter((key) => Object.hasOwn(body, key))
+      .map((key) => [key, body[key]])
+  );
+}
+
+async function listResource(resource, query, envObj) {
+  const table = resources[resource];
+  if (!table) throwError("Unknown resource.", 400);
+  const { page, pageSize } = parsePagination(query);
+
+  // Gallery cards need their related asset and category. Returning only the
+  // gallery_items row made every thumbnail appear missing in the admin UI.
+  if (resource === "gallery") {
+    const [rows, totalRow] = await Promise.all([
+      db(envObj)
+        .select({ item: galleryItems, media: mediaAssets, category: galleryCategories })
+        .from(galleryItems)
+        .leftJoin(mediaAssets, eq(galleryItems.mediaId, mediaAssets.id))
+        .leftJoin(galleryCategories, eq(galleryItems.categoryId, galleryCategories.id))
+        .orderBy(desc(galleryItems.createdAt))
+        .limit(pageSize)
+        .offset((page - 1) * pageSize),
+      db(envObj).select({ total: count() }).from(galleryItems),
+    ]);
+    return { items: rows.map(({ item, media, category }) => ({ ...item, media, category })), page, pageSize, total: totalRow[0].total };
+  }
+  const search = String(query.search || "").trim();
+  const titleColumn = table.title || table.fullName || table.name || table.action;
+  const where = search && titleColumn
+    ? ilike(titleColumn, `%${search.replace(/[%_]/g, "")}%`)
+    : undefined;
+
+  const [items, totalRow] = await Promise.all([
+    db(envObj).select().from(table).where(where).orderBy(desc(table.createdAt)).limit(pageSize).offset((page - 1) * pageSize),
+    db(envObj).select({ total: count() }).from(table).where(where),
+  ]);
+
+  return { items, page, pageSize, total: totalRow[0].total };
+}
+
+async function verifyCloudinaryAsset(envObj, type, publicId) {
+  const config = getCloudinaryEnv(envObj);
+  const expectedFolder = `rads/${type}s/`;
+  if (!publicId.startsWith(expectedFolder)) {
+    throwError("The uploaded asset is outside the RADS media folder.", 400, "INVALID_MEDIA_ASSET");
+  }
+  const credentials = btoa(`${config.cloudinary.apiKey}:${config.cloudinary.apiSecret}`);
+  const response = await fetch(
+    `https://api.cloudinary.com/v1_1/${encodeURIComponent(config.cloudinary.cloudName)}/resources/${type}/upload?public_ids=${encodeURIComponent(publicId)}`,
+    { headers: { Authorization: `Basic ${credentials}` } }
+  );
+  if (!response.ok) {
+    console.error("Cloudinary asset verification failed", JSON.stringify({ status: response.status, type }));
+    throwError("Storage could not verify the uploaded file. Please try the upload again.", 502, "STORAGE_VERIFICATION_FAILED");
+  }
+  const payload = await response.json();
+  const asset = payload.resources?.[0];
+  if (!asset || asset.public_id !== publicId || asset.resource_type !== type || !asset.secure_url) {
+    throwError("Storage did not return the uploaded file.", 400, "INVALID_MEDIA_ASSET");
+  }
+  return asset;
+}
+
+async function getDashboard(envObj) {
+  const [
+    verifiedRow,
+    pendingRow,
+    donorCount,
+    enquiryCount,
+    eventCount,
+    programCount,
+    galleryCount,
+    recentActivity,
+    recentDonations,
+  ] = await Promise.all([
+    db(envObj)
+      .select({ amount: sql`coalesce(sum(${donations.amountPaise}), 0)` })
+      .from(donations)
+      .where(eq(donations.status, "verified")),
+    db(envObj)
+      .select({ amount: sql`coalesce(sum(${donations.amountPaise}), 0)` })
+      .from(donations)
+      .where(eq(donations.status, "pending")),
+    db(envObj).select({ total: count() }).from(donors),
+    db(envObj).select({ total: count() }).from(enquiries),
+    db(envObj).select({ total: count() }).from(events).where(eq(events.status, "published")),
+    db(envObj).select({ total: count() }).from(programs).where(eq(programs.status, "published")),
+    db(envObj).select({ total: count() }).from(galleryItems).where(eq(galleryItems.status, "published")),
+    db(envObj)
+      .select()
+      .from(activityLogs)
+      .orderBy(desc(activityLogs.createdAt))
+      .limit(10),
+    db(envObj)
+      .select()
+      .from(donations)
+      .orderBy(desc(donations.createdAt))
+      .limit(5),
+  ]);
+
+  return {
+    verifiedDonationPaise: Number(verifiedRow[0].amount),
+    pendingDonationPaise: Number(pendingRow[0].amount),
+    totalDonors: donorCount[0].total,
+    totalEnquiries: enquiryCount[0].total,
+    totalEvents: eventCount[0].total,
+    totalPrograms: programCount[0].total,
+    totalGalleryItems: galleryCount[0].total,
+    recentActivity,
+    recentDonations,
+  };
+}
+
+async function createRecord(resource, body, admin, envObj) {
+  if (resource === "media") {
+    const type = body.type === "video" ? "video" : body.type === "image" ? "image" : null;
+    if (!type || typeof body.cloudinaryPublicId !== "string" || !body.cloudinaryPublicId) {
+      throwError("A valid media type and Cloudinary public ID are required.", 400);
+    }
+    // The browser's URL/size fields are deliberately ignored: verify the
+    // signed direct upload with Cloudinary before inserting any database row.
+    const asset = await verifyCloudinaryAsset(envObj, type, body.cloudinaryPublicId);
+    const [record] = await db(envObj).insert(mediaAssets).values({
+      ownerId: admin.id,
+      type,
+      cloudinaryPublicId: asset.public_id,
+      secureUrl: asset.secure_url,
+      thumbnailUrl: type === "image" ? asset.secure_url : null,
+      bytes: asset.bytes || null,
+      mimeType: asset.format ? `${type}/${asset.format}` : null,
+      durationSeconds: asset.duration ? Math.round(asset.duration) : null,
+    }).returning();
+    await logActivity(envObj, admin.id, "media.created", "media_assets", record.id);
+    return record;
+  }
+  if (resource === "donations") {
+    const value = parse(donationSchema, body);
+    const [record] = await db(envObj)
+      .insert(donations)
+      .values({
+        ...value,
+        donationAt: new Date(value.donationAt),
+        receivedAt: value.receivedAt ? new Date(value.receivedAt) : null,
+      })
+      .returning();
+    await logActivity(envObj, admin.id, "donation.created", "donations", record.id, { status: "pending" });
+    return record;
+  }
+
+  if (resource === "enquiry-notes") {
+    if (!body.enquiryId) throwError("enquiryId is required.", 400);
+    const [record] = await db(envObj)
+      .insert(enquiryNotes)
+      .values({ enquiryId: body.enquiryId, authorId: admin.id, note: body.note })
+      .returning();
+    return record;
+  }
+
+  if (resource === "donation-notes") {
+    if (!body.donationId) throwError("donationId is required.", 400);
+    const [record] = await db(envObj)
+      .insert(donationNotes)
+      .values({ donationId: body.donationId, authorId: admin.id, note: body.note })
+      .returning();
+    return record;
+  }
+
+  const table = resources[resource];
+  const value = safeFields(resource, body);
+  if (!table || !Object.keys(value).length) throwError("Invalid resource data.", 400);
+
+  if (resource === "donors") {
+    value.emailNormalized = value.email?.trim().toLowerCase() || null;
+    value.mobileNormalized = value.mobile?.replace(/\D/g, "") || null;
+  }
+  if (resource === "content") {
+    value.updatedBy = admin.id;
+  }
+
+  const [record] = await db(envObj).insert(table).values(value).returning();
+  await logActivity(envObj, admin.id, `${resource}.created`, resource, record.id);
+  return record;
+}
+
+async function updateRecord(resource, id, body, admin, envObj) {
+  if (resource === "donations") {
+    const value = safeFields("donations", body);
+    const status = body.status;
+    const validStatuses = ["pending", "verified", "failed", "refunded", "cancelled"];
+    if (status && !validStatuses.includes(status)) throwError("Invalid donation status.", 400);
+    if (status === "verified" && !body.receivedAt) throwError("A payment received date is required for manual verification.", 400);
+    const update = { ...value, ...(status ? { status } : {}), updatedAt: new Date() };
+    if (status === "verified") {
+      Object.assign(update, { receivedAt: new Date(body.receivedAt), verifiedAt: new Date(), verifiedBy: admin.id });
+    }
+    const [record] = await db(envObj).update(donations).set(update).where(eq(donations.id, id)).returning();
+    if (!record) throwError("Donation not found.", 404, "NOT_FOUND");
+    await logActivity(envObj, admin.id, `donation.status_${record.status}`, "donations", id);
+    return record;
+  }
+
+  const table = resources[resource];
+  const value = safeFields(resource, body);
+  if (!table || !Object.keys(value).length) throwError("Invalid resource data.", 400);
+
+  if (resource === "donors") {
+    if (value.email) value.emailNormalized = value.email.trim().toLowerCase();
+    if (value.mobile) value.mobileNormalized = value.mobile.replace(/\D/g, "");
+  }
+  if (resource === "content") value.updatedBy = admin.id;
+
+  const [record] = await db(envObj)
+    .update(table)
+    .set({ ...value, updatedAt: new Date() })
+    .where(eq(table.id, id))
+    .returning();
+
+  if (!record) throwError("Record not found.", 404, "NOT_FOUND");
+  await logActivity(envObj, admin.id, `${resource}.updated`, resource, id);
+  return record;
+}
+
+async function deleteRecord(resource, id, admin, envObj) {
+  const table = resources[resource];
+  if (!table || resource === "activity-logs") throwError("This resource cannot be deleted.", 400);
+  const [record] = await db(envObj).delete(table).where(eq(table.id, id)).returning();
+  if (!record) throwError("Record not found.", 404, "NOT_FOUND");
+  await logActivity(envObj, admin.id, `${resource}.deleted`, resource, id);
+}
+
+async function getRecord(resource, id, envObj) {
+  const table = resources[resource];
+  if (!table) throwError("Unknown resource.", 400);
+  const [record] = await db(envObj).select().from(table).where(eq(table.id, id)).limit(1);
+  if (!record) throwError("Record not found.", 404, "NOT_FOUND");
+  return record;
+}
+
+export const handleAdmin = withErrors(async (request, env, pathname) => {
+  const { admin } = await requireAdmin(request, env, {
+    csrf: !["GET", "HEAD"].includes(request.method),
+  });
+
+  const url = new URL(request.url);
+  const query = getQuery(url);
+  const segments = getPathSegments(pathname, "/api/admin/");
+  const [resource, id] = segments;
+
+  // Dashboard
+  if (resource === "dashboard" && request.method === "GET") {
+    return json(200, await getDashboard(env));
+  }
+
+  // Upload signature (Cloudinary)
+  if (resource === "upload-signature" && request.method === "POST") {
+    const body = await bodyJson(request);
+    const type = body.type === "video" ? "video" : "image";
+    const config = getCloudinaryEnv(env);
+    const timestamp = Math.floor(Date.now() / 1000);
+    const folder = `rads/${type}s`;
+    const signature = await sha1hex(`folder=${folder}&timestamp=${timestamp}${config.cloudinary.apiSecret}`);
+    return json(200, {
+      timestamp, folder, signature,
+      apiKey: config.cloudinary.apiKey,
+      cloudName: config.cloudinary.cloudName,
+      resourceType: type,
+      maxBytes: type === "video" ? config.maxVideoBytes : config.maxImageBytes,
+    });
+  }
+
+  if (!resource) return methodNotAllowed(["GET", "POST", "PATCH", "DELETE"]);
+
+  // GET list or single record
+  if (request.method === "GET") {
+    if (id) {
+      return json(200, await getRecord(resource, id, env));
+    }
+    return json(200, await listResource(resource, query, env));
+  }
+
+  // POST create
+  if (request.method === "POST") {
+    const body = await bodyJson(request);
+    return json(201, await createRecord(resource, body, admin, env));
+  }
+
+  // PATCH update
+  if (request.method === "PATCH" && id) {
+    const body = await bodyJson(request);
+    return json(200, await updateRecord(resource, id, body, admin, env));
+  }
+
+  // DELETE
+  if (request.method === "DELETE" && id) {
+    await deleteRecord(resource, id, admin, env);
+    return new Response(null, { status: 204 });
+  }
+
+  return methodNotAllowed(["GET", "POST", "PATCH", "DELETE"]);
+});

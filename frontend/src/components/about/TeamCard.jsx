@@ -4,7 +4,7 @@ import { Linkedin, Twitter, Instagram } from "lucide-react";
 const SOCIAL_ICONS = { linkedin: Linkedin, twitter: Twitter, instagram: Instagram };
 
 export default function TeamCard({ member, index = 0 }) {
-  const { name, designation, bio, initials, social = {} } = member;
+  const { name, designation, bio, initials, photo, social = {} } = member;
 
   return (
     <motion.div
@@ -14,9 +14,7 @@ export default function TeamCard({ member, index = 0 }) {
       transition={{ duration: 0.5, delay: (index % 3) * 0.08, ease: "easeOut" }}
       className="flex flex-col items-center rounded-2xl border border-navy-100 bg-white p-6 text-center shadow-soft transition-shadow hover:shadow-card"
     >
-      <span className="flex h-20 w-20 items-center justify-center rounded-full bg-gradient-to-br from-orange-400 to-orange-600 text-2xl font-extrabold text-white">
-        {initials}
-      </span>
+      {photo ? <img src={photo} alt={name} loading="lazy" className="h-20 w-20 rounded-full object-cover ring-4 ring-orange-50" /> : <span className="flex h-20 w-20 items-center justify-center rounded-full bg-gradient-to-br from-orange-400 to-orange-600 text-2xl font-extrabold text-white">{initials}</span>}
       <h3 className="mt-4 font-bold text-navy-900">{name}</h3>
       <p className="text-sm font-semibold text-orange-600">{designation}</p>
       <p className="mt-2 text-sm leading-relaxed text-navy-500">{bio}</p>

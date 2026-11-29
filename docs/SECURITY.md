@@ -1,3 +1,5 @@
 # Security
 
-Secrets stay in server-only environment variables. Session tokens are random, stored hashed in PostgreSQL, delivered through HttpOnly/SameSite cookies, and revoked on logout. Passwords are bcrypt hashes. Manual UPI donations remain pending until an authorized admin verifies them; no gateway, webhook, or automatic payment verification is included.
+The Worker uses PBKDF2 password hashes, random server-side session tokens stored as SHA-256 hashes, HttpOnly `SameSite=Strict` cookies, CSRF/origin verification for mutations, validation, and in-memory login/contact throttling. Production cookies are marked `Secure`.
+
+The seed exits without changing an existing administrator. In-memory limits are not durable across Worker restarts. Generic CRUD needs fuller resource-specific validation and live security tests before production. No payment gateways, webhooks, or automatic verification are included.

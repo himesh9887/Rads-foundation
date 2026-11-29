@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { ImageOff } from "lucide-react";
 import SEO from "../components/common/SEO";
 import PageHero from "../components/ui/PageHero";
@@ -6,18 +6,34 @@ import Container from "../components/ui/Container";
 import GalleryFilter from "../components/gallery/GalleryFilter";
 import GalleryCard from "../components/gallery/GalleryCard";
 import GalleryLightbox from "../components/gallery/GalleryLightbox";
-import { galleryCategories, galleryItems } from "../data/gallery";
+import { apiRequest } from "../services/apiClient";
 
 export default function Gallery() {
   const [activeCategory, setActiveCategory] = useState("All");
   const [activeIndex, setActiveIndex] = useState(null);
+  const [items, setItems] = useState([]);
+  const [categories, setCategories] = useState(["All"]);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    let mounted = true;
+    apiRequest("/api/public/gallery?pageSize=100")
+      .then((data) => {
+        if (!mounted) return;
+        setItems(data.items.map(({ item, media, category }) => ({ id: item.id, title: item.title, type: media?.type, src: media?.secureUrl, poster: media?.thumbnailUrl || undefined, category: category?.name || "Other" })).filter((item) => item.src));
+        setCategories(["All", ...data.categories.map((category) => category.name)]);
+      })
+      .catch(() => mounted && setItems([]))
+      .finally(() => mounted && setLoading(false));
+    return () => { mounted = false; };
+  }, []);
 
   const filtered = useMemo(
     () =>
       activeCategory === "All"
-        ? galleryItems
-        : galleryItems.filter((item) => item.category === activeCategory),
-    [activeCategory]
+        ? items
+        : items.filter((item) => item.category === activeCategory),
+    [activeCategory, items]
   );
 
   return (
@@ -37,7 +53,7 @@ export default function Gallery() {
       <section className="py-16 sm:py-20 lg:py-24">
         <Container>
           <GalleryFilter
-            categories={galleryCategories}
+            categories={categories}
             active={activeCategory}
             onChange={(category) => {
               setActiveCategory(category);
@@ -45,7 +61,9 @@ export default function Gallery() {
             }}
           />
 
-          {filtered.length > 0 ? (
+          {loading ? (
+            <p className="mt-14 text-center text-sm text-navy-500">Loading gallery…</p>
+          ) : filtered.length > 0 ? (
             <div className="mt-10 grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 lg:grid-cols-4">
               {filtered.map((item, index) => (
                 <GalleryCard key={item.id} item={item} index={index} onOpen={setActiveIndex} />

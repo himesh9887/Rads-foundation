@@ -1,18 +1,27 @@
 {
   "name": "rads-foundation",
   "private": true,
-  "workspaces": ["frontend", "backend"],
+  "workspaces": [
+    "frontend",
+    "backend"
+  ],
   "version": "1.0.0",
   "type": "module",
   "description": "Rural Area Development Society (RADS) - Official Foundation Website",
   "scripts": {
-    "dev": "npm.cmd --prefix frontend run dev",
+    "dev": "npm.cmd run dev:frontend",
+    "dev:frontend": "npm.cmd --prefix frontend run dev",
+    "dev:backend": "npm.cmd --prefix backend run dev",
+    "dev:full": "start cmd /k npm.cmd --prefix backend run dev && npm.cmd --prefix frontend run dev",
     "build": "npm.cmd --prefix frontend run build",
+    "build:full": "npm.cmd --prefix frontend run build",
     "preview": "npm.cmd --prefix frontend run preview",
     "lint": "eslint .",
     "test": "node --test backend/tests/**/*.test.js",
     "db:generate": "drizzle-kit generate --config=drizzle.config.js",
     "db:migrate": "drizzle-kit migrate --config=drizzle.config.js",
+    "db:check": "node --env-file=.env backend/scripts/check-database.js",
+    "db:diagnose-auth": "node --env-file=.env backend/scripts/diagnose-auth-database.js",
     "seed:admin": "node --env-file=.env backend/db/seeds/seed-admin.js"
   },
   "dependencies": {
