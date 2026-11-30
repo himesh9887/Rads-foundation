@@ -10,7 +10,11 @@ const dateFormatter = new Intl.DateTimeFormat("en-IN", {
 });
 
 export default function EventCard({ event, index = 0 }) {
-  const { slug, title, date, location, description, image, status } = event;
+  const { slug, title, date, location, description, image, mediaUrl, status } = event;
+  const parsedDate = date ? new Date(date) : null;
+  const formattedDate = parsedDate && !Number.isNaN(parsedDate.getTime())
+    ? dateFormatter.format(parsedDate)
+    : "Date TBA";
 
   return (
     <motion.article
@@ -21,13 +25,17 @@ export default function EventCard({ event, index = 0 }) {
       className="group flex h-full flex-col overflow-hidden rounded-2xl border border-navy-100 bg-white shadow-soft transition-shadow hover:shadow-card"
     >
       <div className="relative">
-        <ThemedVisual
-          theme={image.theme}
-          seed={image.seed}
-          alt={title}
-          className="aspect-[16/10] w-full"
-          rounded="rounded-none"
-        />
+        {mediaUrl ? (
+          <img src={mediaUrl} alt={title} loading="lazy" className="aspect-[16/10] w-full object-cover" />
+        ) : (
+          <ThemedVisual
+            theme={image?.theme || "community"}
+            seed={image?.seed || 5}
+            alt={title}
+            className="aspect-[16/10] w-full"
+            rounded="rounded-none"
+          />
+        )}
         <span
           className={`absolute left-3 top-3 rounded-full px-3 py-1 text-[11px] font-bold uppercase tracking-wide ${
             status === "upcoming"
@@ -42,7 +50,7 @@ export default function EventCard({ event, index = 0 }) {
       <div className="flex flex-1 flex-col p-5">
         <p className="flex items-center gap-1.5 text-xs font-bold text-orange-600">
           <CalendarDays size={14} />
-          {dateFormatter.format(new Date(date))}
+          {formattedDate}
         </p>
         <h3 className="mt-2 text-lg font-bold text-navy-900">{title}</h3>
         <p className="mt-1 flex items-center gap-1.5 text-sm text-navy-500">

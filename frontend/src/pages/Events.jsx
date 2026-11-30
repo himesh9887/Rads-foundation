@@ -1,10 +1,12 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { CalendarX2 } from "lucide-react";
 import SEO from "../components/common/SEO";
 import PageHero from "../components/ui/PageHero";
 import Container from "../components/ui/Container";
 import EventCard from "../components/events/EventCard";
-import { events } from "../data/events";
+import { events as fallbackEvents } from "../data/events";
+import { apiRequest } from "../services/apiClient";
+import { mapPublicEvent } from "../utils/eventMapper";
 
 const TABS = [
   { key: "upcoming", label: "Upcoming Events" },
@@ -13,6 +15,26 @@ const TABS = [
 
 export default function Events() {
   const [activeTab, setActiveTab] = useState("upcoming");
+  const [events, setEvents] = useState([]);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    let mounted = true;
+    apiRequest("/api/public/events?pageSize=100")
+      .then((data) => {
+        if (!mounted) return;
+        const mapped = (data.items || []).map(mapPublicEvent);
+        setEvents(mapped);
+      })
+      .catch(() => {
+        if (mounted) setEvents(fallbackEvents);
+      })
+      .finally(() => {
+        if (mounted) setLoading(false);
+      });
+    return () => { mounted = false; };
+  }, []);
+
   const filtered = events.filter((event) => event.status === activeTab);
 
   return (
@@ -49,7 +71,9 @@ export default function Events() {
             ))}
           </div>
 
-          {filtered.length > 0 ? (
+          {loading ? (
+            <p className="mt-14 text-center text-sm text-navy-500">Loading events…</p>
+          ) : filtered.length > 0 ? (
             <div className="mt-12 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
               {filtered.map((event, index) => (
                 <EventCard key={event.id} event={event} index={index} />

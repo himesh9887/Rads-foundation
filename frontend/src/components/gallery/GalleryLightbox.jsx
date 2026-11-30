@@ -68,11 +68,19 @@ export default function GalleryLightbox({ items, activeIndex, onClose, onNavigat
             {activeItem?.type === "video" ? (
               <video src={activeItem.src} poster={activeItem.poster} controls autoPlay className="max-h-[70vh] w-full max-w-4xl rounded-xl bg-black" />
             ) : (
-              <img src={activeItem?.src} alt={activeItem?.title} className="max-h-[70vh] w-full max-w-4xl rounded-xl object-contain" />
+              <img src={activeItem?.src} alt={activeItem?.altText || activeItem?.title} className="max-h-[70vh] w-full max-w-4xl rounded-xl object-contain" />
             )}
             <p className="mt-4 text-center text-sm font-semibold text-white sm:text-base">
               {activeItem?.title}
             </p>
+            {activeItem?.shortDescription && (
+              <p className="mt-1.5 max-w-xl text-center text-xs leading-relaxed text-navy-200 sm:text-sm whitespace-pre-line">
+                {activeItem.shortDescription}
+              </p>
+            )}
+            {activeItem?.location && (
+              <p className="mt-1 text-center text-xs text-navy-300">📍 {activeItem.location}</p>
+            )}
             <p className="mt-1 text-xs text-navy-300">
               {activeIndex + 1} / {items.length}
             </p>

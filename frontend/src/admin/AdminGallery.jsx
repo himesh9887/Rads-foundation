@@ -1,5 +1,6 @@
 import { useEffect, useState, useCallback } from "react";
-import { Plus, Trash2, Image, Video, Upload, X, Pencil } from "lucide-react";
+import { Link } from "react-router-dom";
+import { Trash2, Image, Upload, X, Pencil, ExternalLink } from "lucide-react";
 import { PageHeader, EmptyState, StatusBadge } from "./components/AdminUI";
 import { adminApi } from "../services/adminApi";
 
@@ -11,7 +12,7 @@ const EMPTY_FORM = {
   altText: "",
   shortDescription: "",
   location: "",
-  status: "draft",
+  status: "published",
   tags: [],
   featured: false,
   categoryId: "",
@@ -19,7 +20,12 @@ const EMPTY_FORM = {
   displayOrder: 0,
 };
 
-function UploadButton({ type, onUploaded }) {
+function defaultTitleFromFile(fileName) {
+  const base = String(fileName || "").replace(/\.[^/.]+$/, "").replace(/[_-]+/g, " ").trim();
+  return base || "Gallery media";
+}
+
+function UploadButton({ type, uploadMode, onUploaded }) {
   const [uploading, setUploading] = useState(false);
   const [error, setError] = useState("");
 
@@ -33,32 +39,44 @@ function UploadButton({ type, onUploaded }) {
         ? ["image/jpeg", "image/png", "image/webp"]
         : ["video/mp4", "video/webm"];
       const maxBytes = type === "image" ? 10 * 1024 * 1024 : 100 * 1024 * 1024;
-      if (!allowedTypes.includes(file.type)) throw new Error(`Unsupported ${type} format. Use ${type === "image" ? "JPG, PNG, or WebP" : "MP4 or WebM"}.`);
-      if (file.size > maxBytes) throw new Error(`${type === "image" ? "Images" : "Videos"} must be ${type === "image" ? "10 MB" : "100 MB"} or smaller.`);
-      // Get Cloudinary signature from our Worker
-      const sigData = await adminApi.create("upload-signature", { type });
-      const form = new FormData();
-      form.append("file", file);
-      form.append("api_key", sigData.apiKey);
-      form.append("timestamp", sigData.timestamp);
-      form.append("signature", sigData.signature);
-      form.append("folder", sigData.folder);
+      if (!allowedTypes.includes(file.type)) {
+        throw new Error(`Unsupported ${type} format. Use ${type === "image" ? "JPG, PNG, or WebP" : "MP4 or WebM"}.`);
+      }
+      if (file.size > maxBytes) {
+        throw new Error(`${type === "image" ? "Images" : "Videos"} must be ${type === "image" ? "10 MB" : "100 MB"} or smaller.`);
+      }
 
-      const url = `https://api.cloudinary.com/v1_1/${sigData.cloudName}/${sigData.resourceType}/upload`;
-      const uploadRes = await fetch(url, { method: "POST", body: form });
-      const uploadData = await uploadRes.json();
+      let media;
+      if (uploadMode === "local") {
+        const form = new FormData();
+        form.append("file", file);
+        media = await adminApi.upload("local-upload", form);
+      } else {
+        // Get Cloudinary signature from our Worker
+        const sigData = await adminApi.create("upload-signature", { type });
+        const form = new FormData();
+        form.append("file", file);
+        form.append("api_key", sigData.apiKey);
+        form.append("timestamp", sigData.timestamp);
+        form.append("signature", sigData.signature);
+        form.append("folder", sigData.folder);
 
-      if (!uploadRes.ok) throw new Error(uploadData.error?.message || "Upload failed.");
+        const url = `https://api.cloudinary.com/v1_1/${sigData.cloudName}/${sigData.resourceType}/upload`;
+        const uploadRes = await fetch(url, { method: "POST", body: form });
+        const uploadData = await uploadRes.json();
 
-      // Save media record to our DB
-      const media = await adminApi.create("media", {
-        type: sigData.resourceType === "video" ? "video" : "image",
-        cloudinaryPublicId: uploadData.public_id,
-        // The Worker verifies this public ID with Cloudinary and derives all
-        // storage metadata server-side; do not trust browser-provided URLs.
-      });
+        if (!uploadRes.ok) throw new Error(uploadData.error?.message || "Upload failed.");
 
-      onUploaded(media);
+        // Save media record to our DB
+        media = await adminApi.create("media", {
+          type: sigData.resourceType === "video" ? "video" : "image",
+          cloudinaryPublicId: uploadData.public_id,
+          // The Worker verifies this public ID with Cloudinary and derives all
+          // storage metadata server-side; do not trust browser-provided URLs.
+        });
+      }
+
+      onUploaded(media, file.name);
     } catch (err) {
       setError(err.message);
     } finally {
@@ -86,21 +104,23 @@ export default function AdminGallery() {
   const [items, setItems] = useState([]);
   const [total, setTotal] = useState(0);
   const [tab, setTab] = useState("All");
-  const [page, setPage] = useState(1);
+  const [page] = useState(1);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
   const [showForm, setShowForm] = useState(false);
+  const [editingId, setEditingId] = useState(null);
   const [pendingMedia, setPendingMedia] = useState(null);
   const [form, setForm] = useState(EMPTY_FORM);
   const [saving, setSaving] = useState(false);
-  const [cloudinaryConfigured, setCloudinaryConfigured] = useState(true);
+  const [uploadMode, setUploadMode] = useState("local");
   const [categories, setCategories] = useState([]);
 
   const load = useCallback(async () => {
     setLoading(true);
     setError("");
     try {
-      const result = await adminApi.list("gallery", { page, pageSize: 20 });
+      const result = await adminApi.list("gallery", { page, pageSize: 50 });
       setItems(result.items);
       setTotal(result.total);
     } catch (err) {
@@ -118,27 +138,79 @@ export default function AdminGallery() {
       .catch(() => setCategories([]));
   }, []);
 
-  // Check if Cloudinary is configured by trying to get a signature
   useEffect(() => {
-    adminApi.create("upload-signature", { type: "image" })
-      .then(() => setCloudinaryConfigured(true))
-      .catch((err) => {
-        if (err.message?.includes("Cloudinary")) setCloudinaryConfigured(false);
-      });
+    adminApi.list("upload-config")
+      .then((config) => setUploadMode(config?.mode || "unconfigured"))
+      .catch(() => setUploadMode("unconfigured"));
   }, []);
 
-  async function handleSaveItem() {
-    if (!pendingMedia) return;
+  function openNewItemForm(media, fileName) {
+    setEditingId(null);
+    setPendingMedia(media);
+    setForm({
+      ...EMPTY_FORM,
+      title: defaultTitleFromFile(fileName),
+    });
+    setNotice("");
+    setShowForm(true);
+  }
+
+  function openEditForm(item) {
+    setEditingId(item.id);
+    setPendingMedia(item.media || null);
+    setForm({
+      title: item.title || "",
+      altText: item.altText || "",
+      shortDescription: item.shortDescription || "",
+      location: item.location || "",
+      status: item.status || "published",
+      tags: Array.isArray(item.tags) ? item.tags : [],
+      featured: Boolean(item.featured),
+      categoryId: item.categoryId || "",
+      placements: Array.isArray(item.placements) && item.placements.length ? item.placements : ["gallery"],
+      displayOrder: Number(item.displayOrder) || 0,
+    });
+    setNotice("");
+    setShowForm(true);
+  }
+
+  function closeForm() {
+    setShowForm(false);
+    setEditingId(null);
+    setPendingMedia(null);
+    setForm(EMPTY_FORM);
+  }
+
+  async function handleSaveItem(e) {
+    e?.preventDefault();
+    if (!form.title.trim()) return;
     setSaving(true);
+    setError("");
     try {
-      await adminApi.create("gallery", {
+      const payload = {
         ...form,
-        mediaId: pendingMedia.id,
-        altText: form.altText || form.title,
-      });
-      setPendingMedia(null);
-      setForm(EMPTY_FORM);
-      setShowForm(false);
+        title: form.title.trim(),
+        altText: (form.altText || form.title).trim(),
+        shortDescription: form.shortDescription.trim(),
+        location: form.location.trim(),
+        categoryId: form.categoryId || null,
+      };
+      if (editingId) {
+        await adminApi.update("gallery", editingId, payload);
+        setNotice("Gallery item updated.");
+      } else {
+        if (!pendingMedia) return;
+        await adminApi.create("gallery", {
+          ...payload,
+          mediaId: pendingMedia.id,
+        });
+        setNotice(
+          payload.status === "published"
+            ? "Saved & published! It is now visible on the website Gallery page."
+            : "Saved as draft."
+        );
+      }
+      closeForm();
       load();
     } catch (err) {
       setError(err.message);
@@ -149,8 +221,10 @@ export default function AdminGallery() {
 
   async function handleDelete(id) {
     if (!confirm("Delete this gallery item?")) return;
+    setError("");
     try {
       await adminApi.remove("gallery", id);
+      setNotice("Gallery item deleted.");
       load();
     } catch (err) {
       setError(err.message);
@@ -158,6 +232,7 @@ export default function AdminGallery() {
   }
 
   async function togglePublish(item) {
+    setError("");
     try {
       await adminApi.update("gallery", item.id, {
         status: item.status === "published" ? "draft" : "published",
@@ -168,23 +243,27 @@ export default function AdminGallery() {
     }
   }
 
+  const canUpload = uploadMode === "cloudinary" || uploadMode === "local";
   const filtered = tab === "All" ? items : items.filter((i) => (tab === "Photos" ? i.media?.type === "image" : i.media?.type === "video"));
 
   return (
     <div className="space-y-6">
       <PageHeader
         title="Gallery"
-        description={`${total} media item${total === 1 ? "" : "s"} in the database.`}
+        description={`${total} media item${total === 1 ? "" : "s"} stored.`}
         action={
-          <div className="flex gap-2">
-            {cloudinaryConfigured ? (
+          <div className="flex flex-wrap items-center gap-2">
+            <Link to="/gallery" className="inline-flex items-center gap-1.5 rounded-xl border border-navy-200 bg-white px-3.5 py-2.5 text-sm font-bold text-navy-700 hover:bg-navy-50">
+              <ExternalLink size={15} /> View Website Gallery
+            </Link>
+            {canUpload ? (
               <>
-                <UploadButton type="image" onUploaded={(media) => { setPendingMedia(media); setShowForm(true); }} />
-                <UploadButton type="video" onUploaded={(media) => { setPendingMedia(media); setShowForm(true); }} />
+                <UploadButton type="image" uploadMode={uploadMode} onUploaded={openNewItemForm} />
+                <UploadButton type="video" uploadMode={uploadMode} onUploaded={openNewItemForm} />
               </>
             ) : (
               <span className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-2.5 text-sm font-bold text-amber-700">
-                Configure Cloudinary to enable uploads
+                Configure storage to enable uploads
               </span>
             )}
           </div>
@@ -193,43 +272,114 @@ export default function AdminGallery() {
 
       {error && <p className="rounded-xl bg-red-50 p-4 text-sm text-red-700">{error}</p>}
 
-      {!cloudinaryConfigured && (
+      {notice && (
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-800">
+          <span>{notice}</span>
+          <Link to="/gallery" className="font-bold text-emerald-700 underline hover:text-emerald-900">
+            Open Website Gallery →
+          </Link>
+        </div>
+      )}
+
+      {uploadMode === "unconfigured" && (
         <div className="rounded-2xl border border-amber-200 bg-amber-50 p-4">
-          <p className="font-bold text-amber-800">Cloudinary not configured</p>
+          <p className="font-bold text-amber-800">Media upload not configured</p>
           <p className="mt-1 text-sm text-amber-700">
             Add <code className="font-mono text-xs">CLOUDINARY_CLOUD_NAME</code>, <code className="font-mono text-xs">CLOUDINARY_API_KEY</code>, and <code className="font-mono text-xs">CLOUDINARY_API_SECRET</code> to your <code className="font-mono text-xs">backend/.dev.vars</code> file to enable media uploads.
           </p>
         </div>
       )}
 
-      {showForm && pendingMedia && (
-        <section className="rounded-2xl border border-orange-200 bg-orange-50/60 p-5">
+      {showForm && (pendingMedia || editingId) && (
+        <form onSubmit={handleSaveItem} className="rounded-2xl border border-orange-200 bg-orange-50/60 p-5">
           <div className="mb-4 flex items-center justify-between">
-            <h2 className="font-bold text-navy-900">Save gallery item</h2>
-            <button onClick={() => { setShowForm(false); setPendingMedia(null); }} className="rounded-lg p-2 text-navy-600 hover:bg-white"><X size={18} /></button>
+            <h2 className="font-bold text-navy-900">{editingId ? "Edit gallery item" : "Save gallery item"}</h2>
+            <button type="button" onClick={closeForm} className="rounded-lg p-2 text-navy-600 hover:bg-white"><X size={18} /></button>
           </div>
-          <div className="mb-4">
-            {pendingMedia.type === "image" ? (
-              <img src={pendingMedia.secureUrl} alt="Uploaded" className="h-32 rounded-xl object-cover" />
-            ) : (
-              <video src={pendingMedia.secureUrl} controls className="h-32 rounded-xl" />
-            )}
-          </div>
+          {pendingMedia && (
+            <div className="mb-4">
+              {pendingMedia.type === "image" ? (
+                <img src={pendingMedia.secureUrl} alt={form.altText || form.title || "Uploaded"} className="h-40 rounded-xl object-cover" />
+              ) : (
+                <video src={pendingMedia.secureUrl} controls className="h-40 rounded-xl bg-black" />
+              )}
+            </div>
+          )}
           <div className="grid gap-4 md:grid-cols-2">
-            <label className="text-sm font-bold text-navy-700">Title *<input required value={form.title} onChange={(e) => setForm((f) => ({ ...f, title: e.target.value }))} className="mt-2 min-h-11 w-full rounded-xl border bg-white px-3 text-sm outline-none focus:border-orange-500" /></label>
-            <label className="text-sm font-bold text-navy-700">Alt text<input value={form.altText} onChange={(e) => setForm((f) => ({ ...f, altText: e.target.value }))} className="mt-2 min-h-11 w-full rounded-xl border bg-white px-3 text-sm outline-none focus:border-orange-500" /></label>
-            <label className="text-sm font-bold text-navy-700">Location<input value={form.location} onChange={(e) => setForm((f) => ({ ...f, location: e.target.value }))} className="mt-2 min-h-11 w-full rounded-xl border bg-white px-3 text-sm outline-none focus:border-orange-500" /></label>
-            <label className="text-sm font-bold text-navy-700">Category<select value={form.categoryId} onChange={(e) => setForm((f) => ({ ...f, categoryId: e.target.value || null }))} className="mt-2 min-h-11 w-full rounded-xl border bg-white px-3 text-sm outline-none focus:border-orange-500"><option value="">Other / uncategorized</option>{categories.map((category) => <option key={category.id} value={category.id}>{category.name}</option>)}</select></label>
-            <label className="text-sm font-bold text-navy-700">Status<select value={form.status} onChange={(e) => setForm((f) => ({ ...f, status: e.target.value }))} className="mt-2 min-h-11 w-full rounded-xl border bg-white px-3 text-sm outline-none focus:border-orange-500"><option value="draft">Draft</option><option value="published">Published</option></select></label>
-            <label className="text-sm font-bold text-navy-700">Display order<input type="number" min="0" value={form.displayOrder} onChange={(e) => setForm((f) => ({ ...f, displayOrder: Number(e.target.value) || 0 }))} className="mt-2 min-h-11 w-full rounded-xl border bg-white px-3 text-sm outline-none focus:border-orange-500" /></label>
-            <fieldset className="text-sm font-bold text-navy-700 md:col-span-2"><legend>Website placement</legend><div className="mt-2 flex flex-wrap gap-x-4 gap-y-2">{PLACEMENTS.map((placement) => <label key={placement} className="flex items-center gap-1.5 text-xs font-medium text-navy-600"><input type="checkbox" checked={form.placements.includes(placement)} onChange={(e) => setForm((f) => ({ ...f, placements: e.target.checked ? [...f.placements, placement] : f.placements.filter((value) => value !== placement) }))} />{placement}</label>)}</div></fieldset>
-            <label className="text-sm font-bold text-navy-700 md:col-span-2">Description<textarea value={form.shortDescription} onChange={(e) => setForm((f) => ({ ...f, shortDescription: e.target.value }))} rows={2} className="mt-2 w-full rounded-xl border bg-white px-3 py-2 text-sm outline-none focus:border-orange-500" /></label>
+            <label className="text-sm font-bold text-navy-700 md:col-span-2">
+              Title *
+              <input
+                required
+                placeholder="Enter a title for this photo or video"
+                value={form.title}
+                onChange={(e) => setForm((f) => ({ ...f, title: e.target.value }))}
+                className="mt-2 min-h-11 w-full rounded-xl border bg-white px-3 text-sm outline-none focus:border-orange-500"
+              />
+            </label>
+            <label className="text-sm font-bold text-navy-700 md:col-span-2">
+              Text below photo / video (optional)
+              <textarea
+                placeholder="Write description or caption text to show below this photo/video..."
+                value={form.shortDescription}
+                onChange={(e) => setForm((f) => ({ ...f, shortDescription: e.target.value }))}
+                rows={3}
+                className="mt-2 w-full rounded-xl border bg-white px-3 py-2 text-sm outline-none focus:border-orange-500"
+              />
+            </label>
+            <label className="text-sm font-bold text-navy-700">
+              Category
+              <select value={form.categoryId} onChange={(e) => setForm((f) => ({ ...f, categoryId: e.target.value }))} className="mt-2 min-h-11 w-full rounded-xl border bg-white px-3 text-sm outline-none focus:border-orange-500">
+                <option value="">Other / uncategorized</option>
+                {categories.map((category) => <option key={category.id} value={category.id}>{category.name}</option>)}
+              </select>
+            </label>
+            <label className="text-sm font-bold text-navy-700">
+              Status
+              <select value={form.status} onChange={(e) => setForm((f) => ({ ...f, status: e.target.value }))} className="mt-2 min-h-11 w-full rounded-xl border bg-white px-3 text-sm outline-none focus:border-orange-500">
+                <option value="published">Published (Visible on Website)</option>
+                <option value="draft">Draft (Hidden from Website)</option>
+              </select>
+            </label>
+            <label className="text-sm font-bold text-navy-700">
+              Location
+              <input value={form.location} onChange={(e) => setForm((f) => ({ ...f, location: e.target.value }))} className="mt-2 min-h-11 w-full rounded-xl border bg-white px-3 text-sm outline-none focus:border-orange-500" />
+            </label>
+            <label className="text-sm font-bold text-navy-700">
+              Display order
+              <input type="number" min="0" value={form.displayOrder} onChange={(e) => setForm((f) => ({ ...f, displayOrder: Number(e.target.value) || 0 }))} className="mt-2 min-h-11 w-full rounded-xl border bg-white px-3 text-sm outline-none focus:border-orange-500" />
+            </label>
+            <label className="text-sm font-bold text-navy-700 md:col-span-2">
+              Alt text (accessibility)
+              <input value={form.altText} onChange={(e) => setForm((f) => ({ ...f, altText: e.target.value }))} className="mt-2 min-h-11 w-full rounded-xl border bg-white px-3 text-sm outline-none focus:border-orange-500" />
+            </label>
+            <fieldset className="text-sm font-bold text-navy-700 md:col-span-2">
+              <legend>Website placement</legend>
+              <div className="mt-2 flex flex-wrap gap-x-4 gap-y-2">
+                {PLACEMENTS.map((placement) => (
+                  <label key={placement} className="flex items-center gap-1.5 text-xs font-medium text-navy-600">
+                    <input
+                      type="checkbox"
+                      checked={form.placements.includes(placement)}
+                      onChange={(e) => setForm((f) => ({
+                        ...f,
+                        placements: e.target.checked
+                          ? [...f.placements, placement]
+                          : f.placements.filter((value) => value !== placement),
+                      }))}
+                    />
+                    {placement}
+                  </label>
+                ))}
+              </div>
+            </fieldset>
           </div>
           <div className="mt-4 flex gap-3">
-            <button onClick={handleSaveItem} disabled={saving || !form.title} className="rounded-xl bg-orange-500 px-5 py-2.5 text-sm font-bold text-white hover:bg-orange-600 disabled:opacity-70">{saving ? "Saving…" : "Save to gallery"}</button>
-            <button onClick={() => { setShowForm(false); setPendingMedia(null); }} className="rounded-xl border px-5 py-2.5 text-sm font-bold text-navy-700 hover:bg-navy-50">Cancel</button>
+            <button type="submit" disabled={saving || !form.title.trim()} className="rounded-xl bg-orange-500 px-5 py-2.5 text-sm font-bold text-white hover:bg-orange-600 disabled:opacity-70">
+              {saving ? "Saving…" : editingId ? "Save changes" : "Save to gallery"}
+            </button>
+            <button type="button" onClick={closeForm} className="rounded-xl border px-5 py-2.5 text-sm font-bold text-navy-700 hover:bg-navy-50">Cancel</button>
           </div>
-        </section>
+        </form>
       )}
 
       <div className="flex gap-2 border-b border-navy-100 pb-0">
@@ -247,9 +397,9 @@ export default function AdminGallery() {
           {filtered.map((item) => (
             <article key={item.id} className="overflow-hidden rounded-2xl border border-navy-100 bg-white shadow-soft">
               {item.media?.type === "video" ? (
-                <video src={item.media.secureUrl} className="aspect-[4/3] w-full object-cover" />
+                <video src={item.media.secureUrl} controls preload="metadata" className="aspect-[4/3] w-full bg-black object-cover" />
               ) : item.media?.secureUrl ? (
-                <img src={item.media.secureUrl} alt={item.altText} className="aspect-[4/3] w-full object-cover" />
+                <img src={item.media.secureUrl} alt={item.altText || item.title} className="aspect-[4/3] w-full object-cover" />
               ) : (
                 <div className="flex aspect-[4/3] items-center justify-center bg-navy-50"><Image size={32} className="text-navy-200" /></div>
               )}
@@ -258,10 +408,23 @@ export default function AdminGallery() {
                   <h3 className="font-bold text-navy-900">{item.title}</h3>
                   <StatusBadge status={item.status} />
                 </div>
-                {item.location && <p className="mt-1 text-xs text-navy-400">📍 {item.location}</p>}
-                <div className="mt-3 flex gap-2">
-                  <button onClick={() => togglePublish(item)} className="rounded-lg border px-3 py-1.5 text-xs font-bold text-navy-700 hover:bg-navy-50">{item.status === "published" ? "Unpublish" : "Publish"}</button>
-                  <button onClick={() => handleDelete(item.id)} className="rounded-lg border border-red-200 px-3 py-1.5 text-xs font-bold text-red-600 hover:bg-red-50"><Trash2 size={13} /></button>
+                {item.shortDescription && (
+                  <p className="mt-1.5 text-sm text-navy-600 whitespace-pre-line">{item.shortDescription}</p>
+                )}
+                <div className="mt-2 flex flex-wrap gap-2 text-xs text-navy-400">
+                  {item.category?.name && <span>{item.category.name}</span>}
+                  {item.location && <span>📍 {item.location}</span>}
+                </div>
+                <div className="mt-3 flex flex-wrap gap-2">
+                  <button type="button" onClick={() => openEditForm(item)} className="inline-flex items-center gap-1 rounded-lg border px-3 py-1.5 text-xs font-bold text-navy-700 hover:bg-navy-50">
+                    <Pencil size={12} /> Edit
+                  </button>
+                  <button type="button" onClick={() => togglePublish(item)} className="rounded-lg border px-3 py-1.5 text-xs font-bold text-navy-700 hover:bg-navy-50">
+                    {item.status === "published" ? "Unpublish" : "Publish"}
+                  </button>
+                  <button type="button" onClick={() => handleDelete(item.id)} className="rounded-lg border border-red-200 px-3 py-1.5 text-xs font-bold text-red-600 hover:bg-red-50" aria-label={`Delete ${item.title}`}>
+                    <Trash2 size={13} />
+                  </button>
                 </div>
               </div>
             </article>

@@ -49,3 +49,27 @@ export function getCloudinaryEnv(env) {
   }
   return config;
 }
+
+export function isDevelopment(env) {
+  return env?.ENVIRONMENT === "development";
+}
+
+export function hasDatabase(env) {
+  return Boolean(env?.DATABASE_URL);
+}
+
+export function hasCloudinary(env) {
+  return Boolean(env?.CLOUDINARY_CLOUD_NAME && env?.CLOUDINARY_API_KEY && env?.CLOUDINARY_API_SECRET);
+}
+
+export function isLocalFallbackMode(env) {
+  return isDevelopment(env) && !hasDatabase(env) && Boolean(env?.LOCAL_MEDIA);
+}
+
+export function getUploadLimits(env) {
+  return {
+    maxImageBytes: Number(env?.MAX_IMAGE_SIZE_MB || 10) * 1024 * 1024,
+    maxVideoBytes: Number(env?.MAX_VIDEO_SIZE_MB || 100) * 1024 * 1024,
+  };
+}
+

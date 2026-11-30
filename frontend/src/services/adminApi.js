@@ -17,4 +17,10 @@ export const adminApi = {
   create: (resource, data) => request(`/api/admin/${resource}`, { method: "POST", body: JSON.stringify(data) }),
   update: (resource, id, data) => request(`/api/admin/${resource}/${id}`, { method: "PATCH", body: JSON.stringify(data) }),
   remove: (resource, id) => request(`/api/admin/${resource}/${id}`, { method: "DELETE" }),
+  upload: (resource, formData) =>
+    apiRequest(`/api/admin/${resource}`, {
+      method: "POST",
+      headers: csrfToken ? { "X-CSRF-Token": csrfToken } : {},
+      body: formData,
+    }),
 };

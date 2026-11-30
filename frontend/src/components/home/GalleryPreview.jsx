@@ -13,7 +13,17 @@ export default function GalleryPreview() {
   useEffect(() => {
     let mounted = true;
     apiRequest("/api/public/gallery?placement=home&pageSize=8")
-      .then((data) => mounted && setPreview(data.items.map(({ item, media, category }) => ({ id: item.id, title: item.title, type: media?.type, src: media?.secureUrl, poster: media?.thumbnailUrl || undefined, category: category?.name || "Other" })).filter((item) => item.src)))
+      .then((data) => mounted && setPreview(data.items.map(({ item, media, category }) => ({
+        id: item.id,
+        title: item.title,
+        shortDescription: item.shortDescription || "",
+        location: item.location || "",
+        altText: item.altText || item.title,
+        type: media?.type,
+        src: media?.secureUrl,
+        poster: media?.thumbnailUrl || undefined,
+        category: category?.name || "Other",
+      })).filter((item) => item.src)))
       .catch(() => mounted && setPreview([]));
     return () => { mounted = false; };
   }, []);

@@ -20,7 +20,17 @@ export default function Gallery() {
     apiRequest("/api/public/gallery?pageSize=100")
       .then((data) => {
         if (!mounted) return;
-        setItems(data.items.map(({ item, media, category }) => ({ id: item.id, title: item.title, type: media?.type, src: media?.secureUrl, poster: media?.thumbnailUrl || undefined, category: category?.name || "Other" })).filter((item) => item.src));
+        setItems(data.items.map(({ item, media, category }) => ({
+          id: item.id,
+          title: item.title,
+          shortDescription: item.shortDescription || "",
+          location: item.location || "",
+          altText: item.altText || item.title,
+          type: media?.type,
+          src: media?.secureUrl,
+          poster: media?.thumbnailUrl || undefined,
+          category: category?.name || "Other",
+        })).filter((item) => item.src));
         setCategories(["All", ...data.categories.map((category) => category.name)]);
       })
       .catch(() => mounted && setItems([]))

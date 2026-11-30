@@ -4,7 +4,26 @@
  */
 
 import { count, desc, eq, ilike, sql } from "drizzle-orm";
-import { getCloudinaryEnv } from "../utils/env.js";
+import { getCloudinaryEnv, getUploadLimits, hasCloudinary, isDevelopment, isLocalFallbackMode } from "../utils/env.js";
+import {
+  LOCAL_GALLERY_CATEGORIES,
+  createLocalGalleryItem,
+  createLocalMediaRecord,
+  deleteLocalGalleryItem,
+  getLocalDashboardStats,
+  getLocalGalleryItem,
+  listLocalGallery,
+  saveUploadedFileToR2,
+  updateLocalGalleryItem,
+} from "../utils/localGalleryStore.js";
+import {
+  countPublishedLocalEvents,
+  createLocalEvent,
+  deleteLocalEvent,
+  getLocalEventById,
+  listLocalEvents,
+  updateLocalEvent,
+} from "../utils/localEventsStore.js";
 
 async function sha1hex(message) {
   const encoder = new TextEncoder();
@@ -93,6 +112,19 @@ async function listResource(resource, query, envObj) {
       db(envObj).select({ total: count() }).from(galleryItems),
     ]);
     return { items: rows.map(({ item, media, category }) => ({ ...item, media, category })), page, pageSize, total: totalRow[0].total };
+  }
+  if (resource === "events") {
+    const [rows, totalRow] = await Promise.all([
+      db(envObj)
+        .select({ event: events, media: mediaAssets })
+        .from(events)
+        .leftJoin(mediaAssets, eq(events.mediaId, mediaAssets.id))
+        .orderBy(desc(events.createdAt))
+        .limit(pageSize)
+        .offset((page - 1) * pageSize),
+      db(envObj).select({ total: count() }).from(events),
+    ]);
+    return { items: rows.map(({ event, media }) => ({ ...event, media })), page, pageSize, total: totalRow[0].total };
   }
   const search = String(query.search || "").trim();
   const titleColumn = table.title || table.fullName || table.name || table.action;
@@ -246,6 +278,9 @@ async function createRecord(resource, body, admin, envObj) {
   if (resource === "content") {
     value.updatedBy = admin.id;
   }
+  if (resource === "events" && Object.hasOwn(value, "eventAt")) {
+    value.eventAt = value.eventAt ? new Date(value.eventAt) : null;
+  }
 
   const [record] = await db(envObj).insert(table).values(value).returning();
   await logActivity(envObj, admin.id, `${resource}.created`, resource, record.id);
@@ -278,6 +313,9 @@ async function updateRecord(resource, id, body, admin, envObj) {
     if (value.mobile) value.mobileNormalized = value.mobile.replace(/\D/g, "");
   }
   if (resource === "content") value.updatedBy = admin.id;
+  if (resource === "events" && Object.hasOwn(value, "eventAt")) {
+    value.eventAt = value.eventAt ? new Date(value.eventAt) : null;
+  }
 
   const [record] = await db(envObj)
     .update(table)
@@ -315,6 +353,100 @@ export const handleAdmin = withErrors(async (request, env, pathname) => {
   const query = getQuery(url);
   const segments = getPathSegments(pathname, "/api/admin/");
   const [resource, id] = segments;
+
+  // Upload capability discovery for Admin UI
+  if (resource === "upload-config" && request.method === "GET") {
+    const limits = getUploadLimits(env);
+    const mode = hasCloudinary(env)
+      ? "cloudinary"
+      : isDevelopment(env) && env.LOCAL_MEDIA
+        ? "local"
+        : "unconfigured";
+    return json(200, { mode, ...limits });
+  }
+
+  // Local development file upload (stored in Wrangler local R2 bucket)
+  if (resource === "local-upload" && request.method === "POST") {
+    if (!isDevelopment(env) || !env.LOCAL_MEDIA) {
+      throwError("Local media upload is only available in local development mode.", 403, "LOCAL_UPLOAD_UNAVAILABLE");
+    }
+    const formData = await request.formData();
+    const file = formData.get("file");
+    const fileMeta = await saveUploadedFileToR2(env, file, getUploadLimits(env));
+
+    if (isLocalFallbackMode(env)) {
+      const record = await createLocalMediaRecord(env, admin.id, fileMeta);
+      return json(201, record);
+    }
+
+    const [record] = await db(env).insert(mediaAssets).values({
+      ownerId: admin.id,
+      type: fileMeta.type,
+      cloudinaryPublicId: `local/${fileMeta.key}`,
+      secureUrl: fileMeta.secureUrl,
+      thumbnailUrl: fileMeta.thumbnailUrl,
+      bytes: fileMeta.bytes,
+      mimeType: fileMeta.mimeType,
+    }).returning();
+    await logActivity(env, admin.id, "media.created", "media_assets", record.id);
+    return json(201, record);
+  }
+
+  if (isLocalFallbackMode(env)) {
+    if (resource === "dashboard" && request.method === "GET") {
+      const [stats, totalEvents] = await Promise.all([
+        getLocalDashboardStats(env),
+        countPublishedLocalEvents(env),
+      ]);
+      return json(200, { ...stats, totalEvents });
+    }
+    if (resource === "gallery-categories" && request.method === "GET") {
+      return json(200, { items: LOCAL_GALLERY_CATEGORIES, page: 1, pageSize: LOCAL_GALLERY_CATEGORIES.length, total: LOCAL_GALLERY_CATEGORIES.length });
+    }
+    if (resource === "gallery") {
+      if (request.method === "GET") {
+        if (id) return json(200, await getLocalGalleryItem(env, id));
+        const { page, pageSize } = parsePagination(query);
+        const { rows, total } = await listLocalGallery(env, { page, pageSize, publishedOnly: false });
+        return json(200, { items: rows.map(({ item, media, category }) => ({ ...item, media, category })), page, pageSize, total });
+      }
+      if (request.method === "POST") {
+        const body = await bodyJson(request);
+        return json(201, await createLocalGalleryItem(env, body));
+      }
+      if (request.method === "PATCH" && id) {
+        const body = await bodyJson(request);
+        return json(200, await updateLocalGalleryItem(env, id, body));
+      }
+      if (request.method === "DELETE" && id) {
+        await deleteLocalGalleryItem(env, id);
+        return new Response(null, { status: 204 });
+      }
+      return methodNotAllowed(["GET", "POST", "PATCH", "DELETE"]);
+    }
+    if (resource === "events") {
+      if (request.method === "GET") {
+        if (id) return json(200, await getLocalEventById(env, id));
+        const { page, pageSize } = parsePagination(query);
+        const { rows, total } = await listLocalEvents(env, { page, pageSize, publishedOnly: false, search: query.search || "" });
+        return json(200, { items: rows.map(({ event, media }) => ({ ...event, media })), page, pageSize, total });
+      }
+      if (request.method === "POST") {
+        const body = await bodyJson(request);
+        return json(201, await createLocalEvent(env, body));
+      }
+      if (request.method === "PATCH" && id) {
+        const body = await bodyJson(request);
+        return json(200, await updateLocalEvent(env, id, body));
+      }
+      if (request.method === "DELETE" && id) {
+        await deleteLocalEvent(env, id);
+        return new Response(null, { status: 204 });
+      }
+      return methodNotAllowed(["GET", "POST", "PATCH", "DELETE"]);
+    }
+    throwError("This admin section requires Neon DATABASE_URL to be configured in backend/.dev.vars.", 503, "CONFIGURATION_REQUIRED");
+  }
 
   // Dashboard
   if (resource === "dashboard" && request.method === "GET") {

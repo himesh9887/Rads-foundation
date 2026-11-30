@@ -7,7 +7,7 @@
 import { and, eq, gt, isNull } from "drizzle-orm";
 import { adminSessions, adminUsers } from "../../server/db/schema.js";
 import { db } from "../utils/db.js";
-import { getEnv } from "../utils/env.js";
+import { getEnv, isLocalFallbackMode } from "../utils/env.js";
 import { throwError } from "../utils/response.js";
 
 const SESSION_COOKIE = "rads_admin_session";
@@ -177,6 +177,18 @@ async function localDevelopmentAdmin(env) {
 
 export async function requireAdmin(request, env, options = {}) {
   const { csrf = false } = options;
+  if (isLocalFallbackMode(env)) {
+    return {
+      admin: {
+        id: "00000000-0000-0000-0000-000000000001",
+        loginId: "local-admin",
+        role: "admin",
+        passwordChangeRequired: false,
+      },
+      session: { csrfToken: "local-development-bypass" },
+      token: null,
+    };
+  }
   // Strictly opt-in local development convenience. It never creates a
   // session, cookie, user, role, or database record, and production cannot
   // activate it because isLocalAdminBypass is fail-closed there.

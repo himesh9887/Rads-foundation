@@ -13,16 +13,53 @@ import {
   websiteContent,
 } from "../../server/db/schema.js";
 import { db } from "../utils/db.js";
+import { isDevelopment, isLocalFallbackMode } from "../utils/env.js";
+import { listLocalGallery, serveLocalMediaResponse } from "../utils/localGalleryStore.js";
+import { getLocalEventBySlug, listLocalEvents } from "../utils/localEventsStore.js";
 import { json, methodNotAllowed, withErrors, throwError } from "../utils/response.js";
 import { getQuery, getPathSegments, parsePagination } from "../utils/request.js";
 
 export const handlePublic = withErrors(async (request, env, pathname) => {
   if (request.method !== "GET") return methodNotAllowed(["GET"]);
 
+  if (pathname.startsWith("/api/public/local-media/")) {
+    if (!isDevelopment(env)) throwError("Media file not found.", 404, "NOT_FOUND");
+    const key = pathname.replace("/api/public/local-media/", "");
+    return serveLocalMediaResponse(request, env, key);
+  }
+
   const url = new URL(request.url);
   const query = getQuery(url);
   const segments = getPathSegments(pathname, "/api/public/");
   const [resource, id] = segments;
+
+  if (isLocalFallbackMode(env)) {
+    if (resource === "gallery") {
+      const { page, pageSize } = parsePagination(query);
+      const { rows, categories } = await listLocalGallery(env, {
+        page,
+        pageSize,
+        publishedOnly: true,
+        categorySlug: query.category || "",
+        typeFilter: query.type || "",
+        placementFilter: query.placement || "",
+      });
+      return json(200, { items: rows, categories, page, pageSize });
+    }
+    if (resource === "events") {
+      if (id) {
+        return json(200, await getLocalEventBySlug(env, id));
+      }
+      const { page, pageSize } = parsePagination(query);
+      const { rows } = await listLocalEvents(env, { page, pageSize, publishedOnly: true });
+      return json(200, { items: rows });
+    }
+    if (resource === "programs" || resource === "content") {
+      if (id) throwError("Not found.", 404, "NOT_FOUND");
+      return json(200, { items: [] });
+    }
+    return json(404, { error: "NOT_FOUND", message: "Public endpoint not found." });
+  }
 
   // GET /api/public/events
   if (resource === "events") {
