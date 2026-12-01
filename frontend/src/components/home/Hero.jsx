@@ -29,8 +29,8 @@ export default function Hero() {
           transition={{ duration: 0.6, ease: "easeOut" }}
           className="max-w-2xl"
         >
-          <span className="inline-flex items-center gap-2 rounded-full bg-white/10 px-4 py-1.5 text-xs font-bold uppercase tracking-[0.18em] text-orange-300 backdrop-blur-sm sm:text-sm">
-            Welcome to Our Charity
+          <span className="inline-flex items-center gap-2 rounded-full bg-white/10 px-4 py-1.5 text-xs font-bold tracking-wide text-orange-300 backdrop-blur-sm sm:text-sm">
+            RADS फाउंडेशन में आपका स्वागत है · Welcome to Our Charity
           </span>
 
           <h1 className="mt-5 text-4xl font-bold leading-[1.1] text-white text-balance sm:text-5xl lg:text-6xl">
@@ -38,7 +38,11 @@ export default function Hero() {
             Through <span className="text-orange-400">Hope &amp; Support</span>
           </h1>
 
-          <p className="mt-6 max-w-xl text-base leading-relaxed text-navy-100 sm:text-lg">
+          <p className="mt-4 text-base font-medium leading-relaxed text-orange-200/95 sm:text-lg">
+            हम शिक्षा, स्वास्थ्य सेवा, भोजन सहायता और महिला सशक्तिकरण के माध्यम से ग्रामीण परिवारों को आत्मनिर्भर बनाने के लिए समर्पित हैं।
+          </p>
+
+          <p className="mt-3 max-w-xl text-sm leading-relaxed text-navy-200 sm:text-base">
             We are dedicated to helping underprivileged families through
             education, healthcare, food distribution, women empowerment, and
             community development programs across rural areas.
@@ -46,10 +50,10 @@ export default function Hero() {
 
           <div className="mt-8 flex flex-col gap-3 sm:flex-row">
             <Button size="lg" icon={ArrowRight} onClick={openDonationModal}>
-              Donate Now
+              अभी दान करें (Donate Now)
             </Button>
             <Button size="lg" variant="outlineLight" to="/programs" icon={Compass}>
-              Explore Our Work
+              हमारे कार्य देखें
             </Button>
           </div>
 

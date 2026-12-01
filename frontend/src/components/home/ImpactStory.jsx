@@ -15,28 +15,24 @@ export default function ImpactStory() {
           >
             <span className="inline-flex items-center gap-2 text-xs sm:text-sm font-bold uppercase tracking-[0.18em] text-orange-400">
               <span className="h-1.5 w-1.5 rounded-full bg-orange-400" />
-              A Story of Change
+              बदलाव की कहानी · A Story of Change
             </span>
             <h2 className="mt-4 text-3xl font-bold leading-tight text-white text-balance sm:text-4xl lg:text-[2.75rem]">
-              Every contribution creates a ripple of change.
+              आपका हर योगदान एक सकारात्मक बदलाव की शुरुआत करता है।
             </h2>
             <p className="mt-5 text-base leading-relaxed text-navy-200 sm:text-lg">
-              In a small village where the nearest school was hours away,
-              a free tuition centre set up by RADS gave dozens of children a
-              place to learn, read and dream beyond their circumstances.
-              What began as a handful of volunteers teaching under a
-              community roof has grown into a network of learning centres
-              across 40+ villages — proof that consistent, community-rooted
-              support compounds into lasting change.
+              एक छोटे से गाँव में जहाँ स्कूल बहुत दूर था, RADS द्वारा शुरू किए गए निःशुल्क
+              शिक्षण केंद्र ने दर्जनों बच्चों को पढ़ने, सीखने और बड़े सपने देखने का अवसर दिया।
+              आज 40+ गाँवों में हमारे शिक्षण केंद्र लगातार बदलाव ला रहे हैं।
             </p>
             <div className="mt-8 grid grid-cols-2 gap-4 border-t border-white/10 pt-6 sm:max-w-sm">
               <div>
                 <p className="text-2xl font-extrabold text-orange-400">40+</p>
-                <p className="text-xs font-semibold text-navy-300">Learning centres built</p>
+                <p className="text-xs font-semibold text-navy-300">शिक्षण केंद्र स्थापित</p>
               </div>
               <div>
                 <p className="text-2xl font-extrabold text-orange-400">2,000+</p>
-                <p className="text-xs font-semibold text-navy-300">Children supported</p>
+                <p className="text-xs font-semibold text-navy-300">बच्चों को शिक्षा सहायता</p>
               </div>
             </div>
           </motion.div>

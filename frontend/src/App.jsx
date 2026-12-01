@@ -47,7 +47,7 @@ export default function App() {
   return (
     <AdminAuthProvider><Suspense fallback={<Loader fullScreen label="Loading page" />}>
       <Routes>
-        <Route path="/admin/login" element={import.meta.env.DEV ? <Navigate to="/admin/dashboard" replace /> : <AdminLogin />} />
+        <Route path="/admin/login" element={<AdminLogin />} />
         <Route element={<AdminProtectedRoute />}>
         <Route path="/admin" element={<AdminLayout />}>
           <Route index element={<Navigate to="dashboard" replace />} />
