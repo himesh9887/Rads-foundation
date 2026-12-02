@@ -27,6 +27,8 @@ export const PAYMENT_STATUS = Object.freeze({
   APP_OPENED: "app_opened",
   FALLBACK_NO_APP: "fallback_no_app",
   ERROR: "error",
+  SUCCESS: "success",
+  CANCELLED: "cancelled",
 });
 
 /**

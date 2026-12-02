@@ -39,6 +39,7 @@ export default function DonationModal() {
           status={flow.status}
           isSubmitting={flow.isSubmitting}
           onPayNow={flow.submitPayment}
+          reference={flow.reference}
           showAction={false}
         />
 

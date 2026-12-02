@@ -82,10 +82,10 @@ export function useDonationFlow() {
     try {
       const result = await donationService.startDonation({
         amount: amountCheck.amount,
-        note: `Donation${donor.name ? ` by ${donor.name.trim()}` : ""}`,
+        donor,
       });
       setStatus(result.status);
-      setReference(result.reference);
+      setReference(result);
       return result;
     } finally {
       setIsSubmitting(false);

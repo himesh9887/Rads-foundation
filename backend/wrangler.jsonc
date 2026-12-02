@@ -19,6 +19,11 @@
       "binding": "LOCAL_MEDIA",
       "bucket_name": "rads-local-media"
     }
+    ,
+    {
+      "binding": "RECEIPTS",
+      "bucket_name": "rads-receipts"
+    }
   ],
 
   // Environment variables for LOCAL development only.
@@ -34,7 +39,12 @@
   // Environments
   "env": {
     "production": {
-      "r2_buckets": [],
+      "r2_buckets": [
+        {
+          "binding": "RECEIPTS",
+          "bucket_name": "rads-receipts"
+        }
+      ],
       "vars": {
         "ENVIRONMENT": "production",
         "MAX_IMAGE_SIZE_MB": "10",

@@ -44,6 +44,7 @@ export default function Donate() {
                 status={flow.status}
                 isSubmitting={flow.isSubmitting}
                 onPayNow={flow.submitPayment}
+                reference={flow.reference}
               />
             </div>
 

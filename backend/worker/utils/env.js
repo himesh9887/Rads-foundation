@@ -25,6 +25,7 @@ export function getEnv(env) {
     localNeonProxyEnabled: env.ENVIRONMENT === "development" && env.LOCAL_NEON_PROXY_ENABLED === "true",
     sessionSecret: env.SESSION_SECRET,
     appUrl: env.APP_URL,
+    razorpayKeyId: env.RAZORPAY_KEY_ID || "",
     isProduction: env.ENVIRONMENT === "production",
     // This must be both explicitly enabled and running in Wrangler's local
     // development environment. Production ignores this flag entirely.

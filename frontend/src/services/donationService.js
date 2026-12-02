@@ -1,25 +1,24 @@
-import { initiateUpiPayment } from "../utils/payment";
+import { apiRequest, apiUrl } from "./apiClient";
 
-/**
- * Service-layer seam for donations. Today this only wraps the frontend UPI
- * intent flow. When a backend + payment gateway is introduced, this is the
- * single place to change — e.g. call an API to create an order, redirect to
- * a gateway checkout, and poll/verify status server-side — without touching
- * the donation UI components.
- */
+let checkoutPromise;
+function loadCheckout() {
+  if (window.Razorpay) return Promise.resolve();
+  if (!checkoutPromise) checkoutPromise = new Promise((resolve, reject) => {
+    const script = document.createElement("script");
+    script.src = "https://checkout.razorpay.com/v1/checkout.js"; script.async = true;
+    script.onload = resolve; script.onerror = () => reject(new Error("Secure checkout could not be loaded.")); document.head.appendChild(script);
+  });
+  return checkoutPromise;
+}
+
 export const donationService = {
-  async startDonation({ amount, note, reference }) {
-    return initiateUpiPayment({ amount, note, reference });
+  async startDonation({ amount, donor }) {
+    const order = await apiRequest("/api/payments/create-order", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ amount, donor }) });
+    await loadCheckout();
+    return new Promise((resolve, reject) => {
+      const checkout = new window.Razorpay({ key: order.keyId, amount: order.amount, currency: order.currency, order_id: order.orderId, name: "RADS Foundation", description: "Donation", prefill: { name: donor.name, email: donor.email, contact: donor.mobile }, theme: { color: "#f97316" }, handler: async (response) => { try { const receipt = await apiRequest("/api/payments/verify", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(response) }); resolve({ status: "success", ...receipt }); } catch (error) { reject(error); } }, modal: { ondismiss: () => resolve({ status: "cancelled" }) } });
+      checkout.open();
+    });
   },
-
-  /**
-   * NOT IMPLEMENTED: real payment verification requires a backend that can
-   * confirm the transaction with a bank or payment gateway. Intentionally
-   * left unimplemented to avoid fabricating payment confirmation.
-   */
-  async verifyDonation() {
-    throw new Error(
-      "Payment verification is not implemented yet. This requires a backend/payment gateway integration."
-    );
-  },
+  receiptDownloadUrl(receiptId, downloadToken) { return apiUrl(`/api/receipts/${receiptId}/download?token=${encodeURIComponent(downloadToken)}`); },
 };

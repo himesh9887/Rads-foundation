@@ -21,7 +21,7 @@ export function DonationPayButton({ isSubmitting, onPayNow }) {
       onClick={onPayNow}
       disabled={isSubmitting}
     >
-      {isSubmitting ? "Opening UPI app..." : "Pay Now"}
+        {isSubmitting ? "Opening secure checkout..." : "Pay securely"}
     </Button>
   );
 }
@@ -47,6 +47,7 @@ export default function PaymentMethod({
   status,
   isSubmitting,
   onPayNow,
+  reference,
   showAction = true,
 }) {
   return (
@@ -109,7 +110,7 @@ export default function PaymentMethod({
 
       {status && (
         <div className="mt-4">
-          <DonationStatusBanner status={status} />
+          <DonationStatusBanner status={status} receipt={reference} />
         </div>
       )}
 

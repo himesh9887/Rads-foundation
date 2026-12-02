@@ -1,5 +1,6 @@
-import { AlertTriangle, Info, Smartphone } from "lucide-react";
+import { AlertTriangle, CheckCircle2, Info, Smartphone } from "lucide-react";
 import { PAYMENT_STATUS } from "../../utils/payment";
+import { donationService } from "../../services/donationService";
 
 const STATUS_CONTENT = {
   [PAYMENT_STATUS.APP_OPENED]: {
@@ -28,9 +29,11 @@ const STATUS_CONTENT = {
     title: "Please check the highlighted fields",
     message: "Fix the errors above before continuing to payment.",
   },
+  [PAYMENT_STATUS.SUCCESS]: { icon: CheckCircle2, tone: "border-green-200 bg-green-50 text-green-800", title: "Payment successful", message: "Your payment was verified and your receipt is ready to download." },
+  [PAYMENT_STATUS.CANCELLED]: { icon: Info, tone: "border-navy-200 bg-navy-50 text-navy-800", title: "Payment cancelled", message: "No payment was completed." },
 };
 
-export default function DonationStatusBanner({ status }) {
+export default function DonationStatusBanner({ status, receipt }) {
   const content = STATUS_CONTENT[status];
   if (!content) return null;
 
@@ -45,6 +48,7 @@ export default function DonationStatusBanner({ status }) {
       <div>
         <p className="text-sm font-bold">{content.title}</p>
         <p className="mt-0.5 text-sm leading-relaxed">{content.message}</p>
+        {status === PAYMENT_STATUS.SUCCESS && receipt?.receiptId && <a className="mt-3 inline-flex rounded-lg bg-green-700 px-3 py-2 text-sm font-bold text-white" href={donationService.receiptDownloadUrl(receipt.receiptId, receipt.downloadToken)}>Download receipt</a>}
       </div>
     </div>
   );

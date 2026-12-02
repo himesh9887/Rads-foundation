@@ -42,6 +42,7 @@ const AdminActivityLogs = lazy(() => import("./admin/AdminActivityLogs"));
 const AdminDonationDetails = lazy(() => import("./admin/AdminDonationDetails"));
 const AdminDonorDetails = lazy(() => import("./admin/AdminDonorDetails"));
 const AdminNotFound = lazy(() => import("./admin/AdminNotFound"));
+const AdminReceipts = lazy(() => import("./admin/AdminReceipts"));
 
 export default function App() {
   return (
@@ -53,6 +54,7 @@ export default function App() {
           <Route index element={<Navigate to="dashboard" replace />} />
           <Route path="dashboard" element={<AdminDashboard />} />
           <Route path="donations" element={<AdminDonations />} />
+          <Route path="receipts" element={<AdminReceipts />} />
           <Route path="donations/:id" element={<AdminDonationDetails />} />
           <Route path="donors" element={<AdminDonors />} />
           <Route path="donors/:id" element={<AdminDonorDetails />} />

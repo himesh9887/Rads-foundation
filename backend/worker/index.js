@@ -9,6 +9,7 @@ import { handleContact } from "./routes/contact.js";
 import { handleMedia } from "./routes/media.js";
 import { handlePublic } from "./routes/public.js";
 import { handleHealth } from "./routes/health.js";
+import { handlePayments, handleRazorpayWebhook, handleReceipts, handleAdminReceipts } from "./routes/payments.js";
 import { corsHeaders, securityHeaders } from "./middleware/headers.js";
 import { json, logServerError } from "./utils/response.js";
 
@@ -50,8 +51,21 @@ export default {
         return withHeaders(await handleAuth(request, env, pathname));
       }
 
+      if (pathname.startsWith("/api/payments/")) {
+        return withHeaders(await handlePayments(request, env, pathname));
+      }
+
+      if (pathname === "/api/webhooks/razorpay") {
+        return withHeaders(await handleRazorpayWebhook(request, env));
+      }
+
+      if (pathname.startsWith("/api/receipts/")) {
+        return withHeaders(await handleReceipts(request, env, pathname));
+      }
+
       // Admin endpoints (protected)
       if (pathname.startsWith("/api/admin/")) {
+        if (pathname.startsWith("/api/admin/receipts")) return withHeaders(await handleAdminReceipts(request, env, pathname));
         return withHeaders(await handleAdmin(request, env, pathname));
       }
 

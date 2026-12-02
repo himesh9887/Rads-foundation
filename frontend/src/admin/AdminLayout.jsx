@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { BarChart3, CalendarDays, FilePenLine, HandCoins, Image, LayoutDashboard, LogOut, MailQuestion, Menu, Settings, UserRound, Users, WalletCards, X } from "lucide-react";
+import { BarChart3, CalendarDays, FilePenLine, HandCoins, Image, LayoutDashboard, LogOut, MailQuestion, Menu, ReceiptText, Settings, UserRound, Users, WalletCards, X } from "lucide-react";
 import { Link, NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
 import AdminBrand from "./components/AdminBrand";
 import { demoAdmin } from "./mock/adminMockData";
@@ -10,6 +10,7 @@ const NAV_ITEMS = [
   { group: "Overview" },
   { to: "/admin/dashboard", label: "Dashboard", icon: LayoutDashboard },
   { to: "/admin/donations", label: "Donations", icon: WalletCards },
+  { to: "/admin/receipts", label: "Invoices & receipts", icon: ReceiptText },
   { to: "/admin/donors", label: "Donors", icon: Users },
   { to: "/admin/campaigns", label: "Campaigns", icon: HandCoins },
   { to: "/admin/reports", label: "Reports & analytics", icon: BarChart3 },
@@ -28,6 +29,7 @@ const NAV_ITEMS = [
 const TITLES = {
   "/admin/dashboard": "Dashboard",
   "/admin/donations": "Donations",
+  "/admin/receipts": "Invoices & receipts",
   "/admin/donors": "Donors",
   "/admin/gallery": "Gallery",
   "/admin/content": "Content management",
