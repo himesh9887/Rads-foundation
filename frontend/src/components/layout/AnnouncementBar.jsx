@@ -11,7 +11,7 @@ export default function AnnouncementBar() {
     <div className="relative hidden bg-navy-900 text-navy-100 sm:block">
       <div className="mx-auto flex w-full max-w-7xl items-center justify-between gap-4 container-px py-2 text-xs sm:text-sm">
         <p className="truncate font-medium text-navy-200">
-          Every contribution creates a ripple of change — thank you for being part of it.
+          आपका हर योगदान बदलाव की एक नई लहर लाता है — RADS Foundation से जुड़ने के लिए धन्यवाद।
         </p>
         <div className="flex shrink-0 items-center gap-4">
           <a

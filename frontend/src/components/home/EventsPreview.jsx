@@ -33,9 +33,9 @@ export default function EventsPreview() {
     <section className="py-16 sm:py-20 lg:py-28">
       <Container>
         <SectionHeading
-          eyebrow="Get Involved"
-          title="Upcoming Events"
-          description="Join our upcoming camps, drives and community initiatives happening across our program villages."
+          eyebrow="जुड़ें हमारे साथ · Get Involved"
+          title="आगामी कार्यक्रम (Upcoming Events)"
+          description="हमारे गाँवों में होने वाले आगामी स्वास्थ्य शिविरों, राहत अभियानों और सामुदायिक पहलों में शामिल हों।"
         />
 
         <div className="mt-12 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
@@ -46,7 +46,7 @@ export default function EventsPreview() {
 
         <div className="mt-10 flex justify-center">
           <Button to="/events" variant="outline">
-            View All Events
+            सभी इवेंट्स देखें (View All Events)
           </Button>
         </div>
       </Container>

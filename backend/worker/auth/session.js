@@ -8,88 +8,17 @@ import { and, eq, gt, isNull } from "drizzle-orm";
 import { adminSessions, adminUsers } from "../../server/db/schema.js";
 import { db } from "../utils/db.js";
 import { getEnv, isLocalFallbackMode } from "../utils/env.js";
+import { verifyLocalSession } from "../utils/localAuthStore.js";
 import { throwError } from "../utils/response.js";
+import { passwordHash, passwordMatches, randomBase64url, sha256hex } from "./crypto.js";
 
-const SESSION_COOKIE = "rads_admin_session";
-const SESSION_MAX_AGE = 60 * 60 * 8; // 8 hours
+export { passwordHash, passwordMatches };
+
+export const SESSION_COOKIE = "rads_admin_session";
+export const SESSION_MAX_AGE = 60 * 60 * 8; // 8 hours
 
 // In-memory brute-force map (resets on Worker restart — acceptable for free tier)
 const loginAttempts = new Map();
-
-// --- Crypto helpers using Web Crypto API ---
-
-async function sha256hex(value) {
-  const encoder = new TextEncoder();
-  const data = encoder.encode(value);
-  const hashBuffer = await crypto.subtle.digest("SHA-256", data);
-  return Array.from(new Uint8Array(hashBuffer))
-    .map((b) => b.toString(16).padStart(2, "0"))
-    .join("");
-}
-
-function randomBase64url() {
-  const bytes = new Uint8Array(32);
-  crypto.getRandomValues(bytes);
-  return btoa(String.fromCharCode(...bytes))
-    .replace(/\+/g, "-")
-    .replace(/\//g, "_")
-    .replace(/=/g, "");
-}
-
-/**
- * Hash a password using PBKDF2 (Web Crypto). Returns a storable string.
- * Format: pbkdf2:iterations:salt:hash
- */
-export async function passwordHash(password) {
-  const salt = randomBase64url();
-  const iterations = 100_000;
-  const encoder = new TextEncoder();
-  const keyMaterial = await crypto.subtle.importKey("raw", encoder.encode(password), "PBKDF2", false, ["deriveBits"]);
-  const bits = await crypto.subtle.deriveBits(
-    { name: "PBKDF2", salt: encoder.encode(salt), iterations, hash: "SHA-256" },
-    keyMaterial,
-    256
-  );
-  const hash = btoa(String.fromCharCode(...new Uint8Array(bits)));
-  return `pbkdf2:${iterations}:${salt}:${hash}`;
-}
-
-/**
- * Verify a password against a stored hash.
- * Supports both PBKDF2 format and legacy bcrypt hashes (detected by $2b$ prefix).
- * For bcrypt legacy hashes, falls back to a constant-time comparison note — 
- * bcrypt cannot run in Workers. The seed script now uses PBKDF2.
- */
-export async function passwordMatches(password, storedHash) {
-  if (!storedHash || !password) return false;
-
-  // Legacy bcrypt format — cannot verify in Workers, return false to force re-seed
-  if (storedHash.startsWith("$2b$") || storedHash.startsWith("$2a$")) {
-    console.warn("Legacy bcrypt hash detected. Run `npm run seed:admin` to update to PBKDF2.");
-    return false;
-  }
-
-  // PBKDF2 format
-  const parts = storedHash.split(":");
-  if (parts.length !== 4 || parts[0] !== "pbkdf2") return false;
-  const [, iterStr, salt, storedHashB64] = parts;
-  const iterations = Number(iterStr);
-  const encoder = new TextEncoder();
-  const keyMaterial = await crypto.subtle.importKey("raw", encoder.encode(password), "PBKDF2", false, ["deriveBits"]);
-  const bits = await crypto.subtle.deriveBits(
-    { name: "PBKDF2", salt: encoder.encode(salt), iterations, hash: "SHA-256" },
-    keyMaterial,
-    256
-  );
-  const computedHash = btoa(String.fromCharCode(...new Uint8Array(bits)));
-  // Constant-time comparison
-  if (computedHash.length !== storedHashB64.length) return false;
-  let diff = 0;
-  for (let i = 0; i < computedHash.length; i++) {
-    diff |= computedHash.charCodeAt(i) ^ storedHashB64.charCodeAt(i);
-  }
-  return diff === 0;
-}
 
 // --- Cookie helpers ---
 
@@ -114,6 +43,14 @@ export function buildSetCookie(value, maxAge, isProduction) {
 export function originAllowed(request, env) {
   const origin = request.headers.get("Origin");
   if (!origin) return true; // same-origin requests don't send Origin
+  if (isLocalFallbackMode(env)) {
+    try {
+      const { hostname } = new URL(origin);
+      return ["localhost", "127.0.0.1", "::1"].includes(hostname);
+    } catch {
+      return false;
+    }
+  }
   const appUrl = getEnv(env).appUrl;
   return origin === appUrl;
 }
@@ -158,6 +95,9 @@ export async function createSession(env, adminId, isProduction) {
 }
 
 export function isLocalAdminBypass(env) {
+  if (isLocalFallbackMode(env)) {
+    return env?.LOCAL_ADMIN_BYPASS === "true";
+  }
   return getEnv(env).localAdminBypass;
 }
 
@@ -178,17 +118,34 @@ async function localDevelopmentAdmin(env) {
 export async function requireAdmin(request, env, options = {}) {
   const { csrf = false } = options;
   if (isLocalFallbackMode(env)) {
-    return {
-      admin: {
-        id: "00000000-0000-0000-0000-000000000001",
-        loginId: "local-admin",
-        role: "admin",
-        passwordChangeRequired: false,
-      },
-      session: { csrfToken: "local-development-bypass" },
-      token: null,
-    };
+    if (env?.LOCAL_ADMIN_BYPASS === "true") {
+      return {
+        admin: {
+          id: "00000000-0000-0000-0000-000000000001",
+          loginId: "local-admin",
+          role: "admin",
+          passwordChangeRequired: false,
+        },
+        session: { csrfToken: "local-development-bypass" },
+        token: null,
+      };
+    }
+
+    const cookies = parseCookies(request);
+    const token = cookies[SESSION_COOKIE];
+    const row = await verifyLocalSession(env, token);
+    if (!row) throwError("Authentication is required.", 401, "UNAUTHENTICATED");
+
+    if (csrf) {
+      const csrfHeader = request.headers.get("X-CSRF-Token");
+      if (!originAllowed(request, env) || csrfHeader !== row.session.csrfToken) {
+        throwError("The request could not be verified.", 403, "CSRF_REJECTED");
+      }
+    }
+
+    return { admin: row.admin, session: row.session, token };
   }
+
   // Strictly opt-in local development convenience. It never creates a
   // session, cookie, user, role, or database record, and production cannot
   // activate it because isLocalAdminBypass is fail-closed there.

@@ -7,18 +7,18 @@ import ThemedVisual from "../ui/ThemedVisual";
 const PILLARS = [
   {
     icon: Target,
-    title: "Our Mission",
-    description: "To uplift underprivileged rural families through sustained access to food, education, healthcare and livelihood opportunities.",
+    title: "हमारा उद्देश्य · Our Mission",
+    description: "भोजन, शिक्षा, स्वास्थ्य सेवा और आजीविका के अवसरों के माध्यम से जरूरतमंद ग्रामीण परिवारों का उत्थान करना।",
   },
   {
     icon: Eye,
-    title: "Our Vision",
-    description: "A future where every rural community is self-reliant, healthy, educated and empowered to shape its own progress.",
+    title: "हमारी दृष्टि · Our Vision",
+    description: "एक ऐसा भविष्य जहाँ हर ग्रामीण समुदाय आत्मनिर्भर, स्वस्थ, शिक्षित और सशक्त हो।",
   },
   {
     icon: HeartHandshake,
-    title: "Our Values",
-    description: "Transparency, dignity and community-first action guide every program we run and every rupee we spend.",
+    title: "हमारे मूल्य · Our Values",
+    description: "पारदर्शिता, सम्मान और समुदाय-प्रथम सेवा हमारे हर कार्यक्रम का आधार है।",
   },
 ];
 
@@ -43,25 +43,22 @@ export default function AboutPreview() {
             />
             <div className="absolute -bottom-6 -right-4 hidden w-48 rounded-2xl bg-white p-4 shadow-lifted sm:block">
               <p className="text-3xl font-extrabold text-orange-500">12+</p>
-              <p className="text-xs font-semibold text-navy-500">Years serving rural communities</p>
+              <p className="text-xs font-semibold text-navy-500">ग्रामीण सेवा के 12+ वर्ष</p>
             </div>
           </motion.div>
 
           <div>
             <span className="inline-flex items-center gap-2 text-xs sm:text-sm font-bold uppercase tracking-[0.18em] text-orange-600">
               <span className="h-1.5 w-1.5 rounded-full bg-orange-500" />
-              About RADS
+              हमारे बारे में · About RADS
             </span>
             <h2 className="mt-4 text-3xl font-bold leading-tight text-navy-900 sm:text-4xl">
-              Building hope, one rural community at a time
+              आशा की एक नई किरण — हर गाँव, हर परिवार तक
             </h2>
             <p className="mt-4 text-base leading-relaxed text-navy-600 sm:text-lg">
-              Rural Area Development Society was founded to bridge the gap
-              between underprivileged rural families and the essential
-              resources they deserve — from a meal on the table to a chance
-              at education and dignified healthcare. Every program we run is
-              rooted in the belief that lasting change comes from within
-              communities, not from outside them.
+              Rural Area Development Society (RADS) की स्थापना ग्रामीण परिवारों तक भोजन,
+              शिक्षा और सम्मानजनक स्वास्थ्य सेवाएँ पहुँचाने के उद्देश्य से की गई है।
+              हमारा विश्वास है कि स्थायी बदलाव समाज के भीतर से ही आता है।
             </p>
 
             <div className="mt-8 grid gap-5 sm:grid-cols-1">
@@ -79,7 +76,7 @@ export default function AboutPreview() {
             </div>
 
             <Button to="/about" variant="outline" icon={ArrowRight} className="mt-8">
-              Learn More About Us
+              हमारे बारे में और जानें
             </Button>
           </div>
         </div>

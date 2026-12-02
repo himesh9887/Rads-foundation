@@ -2,6 +2,7 @@ import { Link } from "react-router-dom";
 import { Facebook, Instagram, Twitter, Youtube, Linkedin, MapPin, Phone, Mail, ArrowRight } from "lucide-react";
 import Container from "../ui/Container";
 import Button from "../ui/Button";
+import Logo from "../common/Logo";
 import {
   footerProgramLinks,
   footerQuickLinks,
@@ -27,19 +28,12 @@ export default function Footer() {
       <Container className="py-14 sm:py-16">
         <div className="grid gap-10 sm:grid-cols-2 lg:grid-cols-[1.4fr_1fr_1fr_1.2fr]">
           <div>
-            <Link to="/" className="flex items-center gap-2.5" aria-label="RADS home">
-              <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-orange-500 text-white text-lg font-extrabold">
-                R
-              </span>
-              <span className="flex flex-col leading-none">
-                <span className="text-lg font-extrabold text-white">RADS</span>
-                <span className="text-[10px] font-semibold uppercase tracking-wide text-navy-300">
-                  Rural Area Dev. Society
-                </span>
-              </span>
-            </Link>
+            <Logo light />
             <p className="mt-4 max-w-sm text-sm leading-relaxed text-navy-300">
               {FOUNDATION.description}
+            </p>
+            <p className="mt-2 max-w-sm text-xs leading-relaxed text-orange-300/90">
+              ग्रामीण विकास, शिक्षा, स्वास्थ्य और महिला सशक्तिकरण के लिए समर्पित।
             </p>
             <div className="mt-5 flex gap-2.5">
               {SOCIAL_ICONS.map(({ key, icon: Icon }) => (

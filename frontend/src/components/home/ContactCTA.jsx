@@ -17,10 +17,10 @@ export default function ContactCTA() {
         >
           <div className="text-center lg:text-left">
             <h2 className="text-2xl font-bold text-navy-900 sm:text-3xl">
-              Have questions or want to get involved?
+              कोई सवाल है या हमारे साथ जुड़ना चाहते हैं?
             </h2>
             <p className="mt-2 text-navy-500">
-              Reach out to our team — we'd love to hear from you.
+              हमारी टीम से संपर्क करें — हमें आपसे बात करके खुशी होगी।
             </p>
             <div className="mt-4 flex flex-col items-center gap-3 text-sm font-semibold text-navy-600 sm:flex-row lg:justify-start">
               <a href={`tel:${CONTACT.phoneRaw}`} className="flex items-center gap-2 hover:text-orange-600">
@@ -32,7 +32,7 @@ export default function ContactCTA() {
             </div>
           </div>
           <Button to="/contact" size="lg" icon={ArrowRight}>
-            Contact Us
+            संपर्क करें (Contact Us)
           </Button>
         </motion.div>
       </Container>

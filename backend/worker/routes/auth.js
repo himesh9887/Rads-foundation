@@ -5,41 +5,113 @@
 import { eq } from "drizzle-orm";
 import { adminUsers } from "../../server/db/schema.js";
 import { db } from "../utils/db.js";
-import { getEnv } from "../utils/env.js";
+import { getEnv, isLocalFallbackMode } from "../utils/env.js";
 import {
+  buildSetCookie,
   checkLoginAllowed,
+  clearSessionCookie,
   createSession,
   isLocalAdminBypass,
+  passwordHash,
   passwordMatches,
   recordLoginAttempt,
   requireAdmin,
   revokeSession,
-  clearSessionCookie,
-  passwordHash,
+  SESSION_MAX_AGE,
 } from "../auth/session.js";
+import {
+  loginLocalAdmin,
+  revokeLocalSession,
+} from "../utils/localAuthStore.js";
 import { logActivity } from "../utils/activity.js";
 import { json, methodNotAllowed, throwError, withErrors } from "../utils/response.js";
 import { bodyJson } from "../utils/request.js";
 import { loginSchema, changePasswordSchema, parse } from "../utils/validation.js";
 
+function sanitizeAdmin(admin) {
+  return {
+    id: admin.id,
+    loginId: admin.loginId,
+    role: admin.role,
+    passwordChangeRequired: Boolean(admin.passwordChangeRequired),
+  };
+}
+
+function authCookieResponse(admin, cookie, csrfToken, status = 200) {
+  return new Response(
+    JSON.stringify({
+      admin: sanitizeAdmin(admin),
+      csrfToken,
+    }),
+    {
+      status,
+      headers: {
+        "Content-Type": "application/json; charset=utf-8",
+        "Cache-Control": "no-store",
+        "Set-Cookie": cookie,
+      },
+    }
+  );
+}
+
+async function handleLocalAuth(request, env, sub) {
+  if (sub === "login") {
+    if (request.method !== "POST") return methodNotAllowed(["POST"]);
+    const { ip, record } = checkLoginAllowed(request);
+    const body = await bodyJson(request);
+    const { loginId, password } = parse(loginSchema, body);
+    const result = await loginLocalAdmin(env, { loginId, password });
+    if (!result) {
+      recordLoginAttempt(ip, record, false);
+      return json(401, { error: "INVALID_CREDENTIALS", message: "Invalid email or password." });
+    }
+    recordLoginAttempt(ip, record, true);
+    const cookie = buildSetCookie(result.token, SESSION_MAX_AGE, false);
+    return authCookieResponse(result.admin, cookie, result.csrfToken, 200);
+  }
+
+  if (sub === "me" || sub === "session") {
+    if (request.method !== "GET") return methodNotAllowed(["GET"]);
+    const { admin, session } = await requireAdmin(request, env);
+    return json(200, { admin: sanitizeAdmin(admin), csrfToken: session.csrfToken });
+  }
+
+  if (sub === "logout") {
+    if (request.method !== "POST") return methodNotAllowed(["POST"]);
+    if (isLocalAdminBypass(env)) {
+      return new Response(null, { status: 204, headers: { "Cache-Control": "no-store" } });
+    }
+    const { token } = await requireAdmin(request, env, { csrf: true });
+    await revokeLocalSession(env, token);
+    return new Response(null, {
+      status: 204,
+      headers: { "Set-Cookie": clearSessionCookie(false), "Cache-Control": "no-store" },
+    });
+  }
+
+  if (sub === "change-password") {
+    if (request.method !== "POST") return methodNotAllowed(["POST"]);
+    throwError("Password changes are disabled for the fixed local admin account.", 403, "LOCAL_ADMIN_FIXED");
+  }
+
+  return json(404, { error: "NOT_FOUND", message: "Auth endpoint not found." });
+}
+
 export const handleAuth = withErrors(async (request, env, pathname) => {
-  const { isProduction } = getEnv(env);
   const sub = pathname.replace("/api/auth/", "");
+
+  if (isLocalFallbackMode(env)) {
+    return handleLocalAuth(request, env, sub);
+  }
+
+  const { isProduction } = getEnv(env);
 
   // POST /api/auth/login
   if (sub === "login") {
     if (request.method !== "POST") return methodNotAllowed(["POST"]);
     if (isLocalAdminBypass(env)) {
       const { admin, session } = await requireAdmin(request, env);
-      return json(200, {
-        admin: {
-          id: admin.id,
-          loginId: admin.loginId,
-          role: admin.role,
-          passwordChangeRequired: admin.passwordChangeRequired,
-        },
-        csrfToken: session.csrfToken,
-      });
+      return json(200, { admin: sanitizeAdmin(admin), csrfToken: session.csrfToken });
     }
     const { ip, record } = checkLoginAllowed(request);
     const body = await bodyJson(request);
@@ -66,40 +138,14 @@ export const handleAuth = withErrors(async (request, env, pathname) => {
 
     await logActivity(env, admin.id, "admin.login", "admin_users", admin.id);
 
-    return new Response(
-      JSON.stringify({
-        admin: {
-          id: admin.id,
-          loginId: admin.loginId,
-          role: admin.role,
-          passwordChangeRequired: admin.passwordChangeRequired,
-        },
-        csrfToken,
-      }),
-      {
-        status: 200,
-        headers: {
-          "Content-Type": "application/json; charset=utf-8",
-          "Cache-Control": "no-store",
-          "Set-Cookie": cookie,
-        },
-      }
-    );
+    return authCookieResponse(admin, cookie, csrfToken, 200);
   }
 
   // GET /api/auth/me (alias /api/auth/session)
   if (sub === "me" || sub === "session") {
     if (request.method !== "GET") return methodNotAllowed(["GET"]);
     const { admin, session } = await requireAdmin(request, env);
-    return json(200, {
-      admin: {
-        id: admin.id,
-        loginId: admin.loginId,
-        role: admin.role,
-        passwordChangeRequired: admin.passwordChangeRequired,
-      },
-      csrfToken: session.csrfToken,
-    });
+    return json(200, { admin: sanitizeAdmin(admin), csrfToken: session.csrfToken });
   }
 
   // POST /api/auth/logout
@@ -111,10 +157,9 @@ export const handleAuth = withErrors(async (request, env, pathname) => {
     const { admin, token } = await requireAdmin(request, env, { csrf: true });
     await revokeSession(env, token);
     await logActivity(env, admin.id, "admin.logout", "admin_users", admin.id);
-    const clearCookie = clearSessionCookie(isProduction);
     return new Response(null, {
       status: 204,
-      headers: { "Set-Cookie": clearCookie, "Cache-Control": "no-store" },
+      headers: { "Set-Cookie": clearSessionCookie(isProduction), "Cache-Control": "no-store" },
     });
   }
 
@@ -144,24 +189,15 @@ export const handleAuth = withErrors(async (request, env, pathname) => {
       .set({ passwordHash: newHash, passwordChangeRequired: false, updatedAt: new Date() })
       .where(eq(adminUsers.id, admin.id));
 
-    // Revoke old session, create new one
     await revokeSession(env, token);
     const { cookie, csrfToken } = await createSession(env, admin.id, isProduction);
     await logActivity(env, admin.id, "admin.password_changed", "admin_users", admin.id);
 
-    return new Response(
-      JSON.stringify({
-        admin: { id: admin.id, loginId: admin.loginId, role: admin.role, passwordChangeRequired: false },
-        csrfToken,
-      }),
-      {
-        status: 200,
-        headers: {
-          "Content-Type": "application/json; charset=utf-8",
-          "Cache-Control": "no-store",
-          "Set-Cookie": cookie,
-        },
-      }
+    return authCookieResponse(
+      { ...admin, passwordChangeRequired: false },
+      cookie,
+      csrfToken,
+      200
     );
   }
 

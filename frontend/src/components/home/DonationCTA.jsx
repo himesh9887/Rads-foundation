@@ -24,14 +24,14 @@ export default function DonationCTA() {
           className="mx-auto flex max-w-2xl flex-col items-center gap-6 text-center"
         >
           <h2 className="text-3xl font-bold text-white sm:text-4xl text-balance">
-            Your support can change a family's story today.
+            आपका सहयोग आज किसी परिवार की ज़िंदगी बदल सकता है।
           </h2>
           <p className="text-base leading-relaxed text-navy-200 sm:text-lg">
-            Every donation — big or small — goes directly toward food, education,
-            healthcare and rural development programs that reach real families.
+            आपका हर छोटा या बड़ा दान सीधे जरूरतमंद परिवारों के भोजन, शिक्षा,
+            स्वास्थ्य और ग्रामीण विकास कार्यों में उपयोग होता है।
           </p>
           <Button size="lg" icon={ArrowRight} onClick={openDonationModal}>
-            Donate Now
+            अभी दान करें (Donate Now)
           </Button>
         </motion.div>
       </Container>
