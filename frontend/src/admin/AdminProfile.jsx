@@ -1,11 +1,14 @@
 import { useState } from "react";
+import { useLocation, useNavigate } from "react-router-dom";
 import { KeyRound, UserRound } from "lucide-react";
 import { adminApi } from "../services/adminApi";
 import { useAdminAuth } from "./auth/AdminAuthContext";
 import { PageHeader } from "./components/AdminUI";
 
 export default function AdminProfile() {
-  const { admin, clear } = useAdminAuth();
+  const { admin, markAuthenticated } = useAdminAuth();
+  const navigate = useNavigate();
+  const location = useLocation();
   const [profile] = useState({ email: admin?.loginId || "" });
   const [passwords, setPasswords] = useState({ current: "", next: "", confirm: "" });
   const [notice, setNotice] = useState("");
@@ -17,10 +20,15 @@ export default function AdminProfile() {
       return;
     }
     try {
-      await adminApi.changePassword(passwords.current, passwords.next);
-      clear();
+      const mustChangeInitialPassword = admin?.passwordChangeRequired;
+      const result = await adminApi.changePassword(passwords.current, passwords.next);
+      markAuthenticated(result);
       setPasswords({ current: "", next: "", confirm: "" });
-      setNotice("Password changed successfully. Sign in with your new password.");
+      if (mustChangeInitialPassword) {
+        navigate(location.state?.from?.startsWith("/admin/") ? location.state.from : "/admin/dashboard", { replace: true });
+      } else {
+        setNotice("Password changed successfully.");
+      }
     } catch (error) {
       setNotice(error.message || "Password could not be changed.");
     }

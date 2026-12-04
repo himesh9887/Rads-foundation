@@ -1,6 +1,5 @@
 import { ShieldCheck, Smartphone, CreditCard } from "lucide-react";
 import Button from "../ui/Button";
-import DonationQRCode from "./DonationQRCode";
 import DonationStatusBanner from "./DonationStatusBanner";
 import { formatCurrency } from "../../utils/payment";
 
@@ -61,8 +60,8 @@ export default function PaymentMethod({
               <Smartphone size={18} />
             </span>
             <div>
-              <p className="text-sm font-bold text-navy-900">UPI Payment</p>
-              <p className="text-xs text-navy-500">GPay, PhonePe, Paytm &amp; more</p>
+              <p className="text-sm font-bold text-navy-900">Secure Razorpay Checkout</p>
+              <p className="text-xs text-navy-500">UPI, cards, netbanking, wallets &amp; more</p>
             </div>
           </div>
 
@@ -76,36 +75,21 @@ export default function PaymentMethod({
           </div>
         </div>
 
-        <div className="mt-5 grid gap-5 sm:grid-cols-[auto_1fr] sm:items-center">
-          <DonationQRCode className="mx-auto sm:mx-0" />
-
-          <div className="flex flex-col gap-3">
-            <p className="text-center text-xs font-semibold uppercase tracking-wide text-navy-400 sm:text-left">
-              How to donate
-            </p>
-            <ol className="flex list-decimal flex-col gap-1.5 pl-4 text-left text-sm leading-relaxed text-navy-600">
-              <li>Open PhonePe, Google Pay, Paytm or any UPI app.</li>
-              <li>Scan the QR code shown here.</li>
-              <li>
-                Enter{" "}
-                <span className="font-semibold text-navy-800">
-                  {amount ? formatCurrency(amount) : "your amount"}
-                </span>{" "}
-                and complete the payment.
-              </li>
-            </ol>
-            <p className="text-left text-xs leading-relaxed text-navy-500">
-              Already on your phone? Tap{" "}
-              <span className="font-semibold text-navy-700">Pay Now</span>{" "}
-              to open your UPI app directly with the amount filled in.
-            </p>
-          </div>
+        <div className="mt-5 rounded-lg bg-white/70 p-4 text-sm leading-relaxed text-navy-600">
+          Choose your preferred payment method in the secure Razorpay window.
+          Your donation is confirmed only after server-side verification, and a
+          receipt is generated for successful payments.
         </div>
+      </div>
+
+      <div className="hidden mt-3 flex items-center gap-2 rounded-lg bg-navy-50 px-3 py-2 text-xs text-navy-400">
+        <CreditCard size={14} className="shrink-0 opacity-60" />
+        Card, Netbanking &amp; Wallets — coming soon
       </div>
 
       <div className="mt-3 flex items-center gap-2 rounded-lg bg-navy-50 px-3 py-2 text-xs text-navy-400">
         <CreditCard size={14} className="shrink-0 opacity-60" />
-        Card, Netbanking &amp; Wallets — coming soon
+        Razorpay supports UPI, cards, netbanking and wallets, subject to your account configuration.
       </div>
 
       {status && (
@@ -114,12 +98,19 @@ export default function PaymentMethod({
         </div>
       )}
 
-      <p className="mt-4 flex items-start gap-1.5 text-xs leading-relaxed text-navy-400">
+      <p className="hidden mt-4 flex items-start gap-1.5 text-xs leading-relaxed text-navy-400">
         <ShieldCheck size={14} className="mt-0.5 shrink-0" />
         Pay Now opens a UPI payment request on your device — it does not
         complete or confirm the payment by itself. RADS never collects or
         stores your payment details, and donations are currently verified
         manually because a payment gateway is not yet connected.
+      </p>
+
+      <p className="mt-4 flex items-start gap-1.5 text-xs leading-relaxed text-navy-400">
+        <ShieldCheck size={14} className="mt-0.5 shrink-0" />
+        Razorpay securely processes your payment. RADS does not collect or
+        store card, UPI, or bank credentials; a receipt is issued only after
+        server-side payment verification.
       </p>
 
       {showAction && (

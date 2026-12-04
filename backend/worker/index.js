@@ -89,9 +89,12 @@ export default {
         return withHeaders(json(404, { error: "NOT_FOUND", message: "API route not found." }));
       }
 
-      // For non-API routes, Cloudflare static assets handles them.
-      // This fallback should not normally be reached when assets are configured.
-      return withHeaders(json(404, { error: "NOT_FOUND", message: "Not found." }));
+      // Hand non-API requests to the configured static-assets binding. Its
+      // single-page-application fallback returns index.html for React routes
+      // such as /admin/login, while real /api/* paths remain handled above.
+      if (env.ASSETS) return withHeaders(await env.ASSETS.fetch(request));
+
+      return withHeaders(json(404, { error: "NOT_FOUND", message: "Static assets are not available. Build the frontend before starting the Worker." }));
     } catch (error) {
       logServerError("Unhandled worker error", error);
       return withHeaders(json(500, { error: "INTERNAL_ERROR", message: "An unexpected error occurred." }));

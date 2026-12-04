@@ -16,7 +16,7 @@ export default function Donate() {
     <>
       <SEO
         title="Donate"
-        description="Make a donation to RADS Foundation via UPI to support food relief, education, healthcare, women empowerment and rural development programs."
+        description="Make a secure donation to RADS Foundation via Razorpay to support food relief, education, healthcare, women empowerment and rural development programs."
         path="/donate"
       />
       <PageHero
@@ -72,10 +72,9 @@ export default function Donate() {
               <div className="flex gap-3 rounded-2xl border border-navy-100 bg-white p-5">
                 <ShieldCheck className="mt-0.5 shrink-0 text-orange-500" size={22} />
                 <p className="text-sm leading-relaxed text-navy-500">
-                  RADS does not store your payment details. Payments are
-                  initiated directly through your chosen UPI app. Full
-                  automated payment verification will be available once our
-                  payment gateway integration is complete.
+                  RADS does not store payment credentials. Razorpay processes
+                  your chosen payment method securely; successful payments are
+                  verified before a receipt is issued.
                 </p>
               </div>
             </aside>

@@ -24,7 +24,7 @@ export default function AdminProtectedRoute() {
     );
   }
   if (admin?.passwordChangeRequired && location.pathname !== "/admin/profile") {
-    return <Navigate to="/admin/profile" replace />;
+    return <Navigate to="/admin/profile" replace state={{ from: `${location.pathname}${location.search}`, reason: "password_change_required" }} />;
   }
   return <Outlet />;
 }

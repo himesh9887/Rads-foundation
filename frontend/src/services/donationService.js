@@ -16,7 +16,9 @@ export const donationService = {
     const order = await apiRequest("/api/payments/create-order", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ amount, donor }) });
     await loadCheckout();
     return new Promise((resolve, reject) => {
-      const checkout = new window.Razorpay({ key: order.keyId, amount: order.amount, currency: order.currency, order_id: order.orderId, name: "RADS Foundation", description: "Donation", prefill: { name: donor.name, email: donor.email, contact: donor.mobile }, theme: { color: "#f97316" }, handler: async (response) => { try { const receipt = await apiRequest("/api/payments/verify", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(response) }); resolve({ status: "success", ...receipt }); } catch (error) { reject(error); } }, modal: { ondismiss: () => resolve({ status: "cancelled" }) } });
+      let settled = false;
+      const finish = (value) => { if (!settled) { settled = true; resolve(value); } };
+      const checkout = new window.Razorpay({ key: order.keyId, amount: order.amount, currency: order.currency, order_id: order.orderId, name: "RADS Foundation", description: "Donation", prefill: { name: donor.name, email: donor.email, contact: donor.mobile }, notes: { purpose: "Donation" }, theme: { color: "#f97316" }, handler: async (response) => { try { const receipt = await apiRequest("/api/payments/verify", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(response) }); finish({ status: "success", ...receipt }); } catch (error) { reject(error); } }, modal: { ondismiss: () => finish({ status: "cancelled" }) } });
       checkout.open();
     });
   },

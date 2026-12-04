@@ -1,5 +1,5 @@
 CREATE TABLE "receipt_sequences" (
-  "receipt_year" integer PRIMARY KEY NOT NULL,
+      "receipt_year" integer PRIMARY KEY NOT NULL,
   "current_value" integer DEFAULT 0 NOT NULL,
   "updated_at" timestamp with time zone DEFAULT now() NOT NULL
 );
