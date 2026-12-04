@@ -1,8 +1,6 @@
 import crypto from "node:crypto";
 import bcrypt from "bcryptjs";
-import { and, eq, gt, isNull } from "drizzle-orm";
-import { adminSessions, adminUsers } from "./db/schema.js";
-import { db } from "./db/client.js";
+import { db, serialize } from "./db/client.js";
 import { getEnv } from "./env.js";
 
 const SESSION_COOKIE = "rads_admin_session";
@@ -26,7 +24,7 @@ export function loginAllowed(request) {
 
 export async function createSession(response, adminId) {
   const token = random(); const csrfToken = random(); const expiresAt = new Date(Date.now() + maxAge * 1000);
-  await db().insert(adminSessions).values({ adminId, tokenHash: hash(token), csrfToken, expiresAt });
+  await (await db()).collection("adminSessions").insertOne({ adminId, tokenHash: hash(token), csrfToken, expiresAt, createdAt: new Date() });
   response.setHeader("Set-Cookie", cookie(token));
   return csrfToken;
 }
@@ -34,12 +32,14 @@ export async function createSession(response, adminId) {
 export async function requireAdmin(request, response, { csrf = false } = {}) {
   const token = cookies(request)[SESSION_COOKIE];
   if (!token) reject(401, "UNAUTHENTICATED", "Authentication is required.");
-  const [session] = await db().select({ session: adminSessions, admin: adminUsers }).from(adminSessions).innerJoin(adminUsers, eq(adminSessions.adminId, adminUsers.id)).where(and(eq(adminSessions.tokenHash, hash(token)), isNull(adminSessions.revokedAt), gt(adminSessions.expiresAt, new Date()), eq(adminUsers.active, true))).limit(1);
-  if (!session) reject(401, "UNAUTHENTICATED", "Authentication is required.");
-  if (csrf && (!originAllowed(request) || request.headers["x-csrf-token"] !== session.session.csrfToken)) reject(403, "CSRF_REJECTED", "The request could not be verified.");
-  return { admin: session.admin, session: session.session, token };
+  const database = await db();
+  const session = await database.collection("adminSessions").findOne({ tokenHash: hash(token), revokedAt: { $exists: false }, expiresAt: { $gt: new Date() } });
+  const admin = session && await database.collection("admins").findOne({ _id: session.adminId, active: true });
+  if (!session || !admin) reject(401, "UNAUTHENTICATED", "Authentication is required.");
+  if (csrf && (!originAllowed(request) || request.headers["x-csrf-token"] !== session.csrfToken)) reject(403, "CSRF_REJECTED", "The request could not be verified.");
+  return { admin: { ...serialize(admin), _id: admin._id }, session: serialize(session), token };
 }
 
-export async function revokeSession(response, token) { if (token) await db().update(adminSessions).set({ revokedAt: new Date() }).where(eq(adminSessions.tokenHash, hash(token))); response.setHeader("Set-Cookie", cookie("", 0)); }
+export async function revokeSession(response, token) { if (token) await (await db()).collection("adminSessions").updateOne({ tokenHash: hash(token) }, { $set: { revokedAt: new Date() } }); response.setHeader("Set-Cookie", cookie("", 0)); }
 export async function passwordHash(value) { return bcrypt.hash(value, 12); }
 export async function passwordMatches(value, valueHash) { return bcrypt.compare(value, valueHash); }

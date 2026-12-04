@@ -1,4 +1,4 @@
-const required = ["DATABASE_URL", "SESSION_SECRET", "APP_URL"];
+const required = ["MONGODB_URI", "SESSION_SECRET", "APP_URL"];
 
 export function getEnv() {
   const missing = required.filter((key) => !process.env[key]);
@@ -15,7 +15,8 @@ export function getEnv() {
     throw error;
   }
   return {
-    databaseUrl: process.env.DATABASE_URL,
+    mongoUri: process.env.MONGODB_URI,
+    mongoDbName: process.env.MONGODB_DB || "rads_foundation",
     sessionSecret: process.env.SESSION_SECRET,
     appUrl: process.env.APP_URL,
     cloudinary: { cloudName: process.env.CLOUDINARY_CLOUD_NAME, apiKey: process.env.CLOUDINARY_API_KEY, apiSecret: process.env.CLOUDINARY_API_SECRET },
