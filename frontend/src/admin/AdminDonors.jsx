@@ -4,7 +4,6 @@ import { Link } from "react-router-dom";
 import { PageHeader, EmptyState, StatusBadge } from "./components/AdminUI";
 import { adminApi } from "../services/adminApi";
 
-const money = new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR", maximumFractionDigits: 0 });
 const fmtDate = (d) => d ? new Date(d).toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" }) : "—";
 
 const EMPTY_FORM = { fullName: "", email: "", mobile: "", address: "", city: "", state: "", pinCode: "" };
