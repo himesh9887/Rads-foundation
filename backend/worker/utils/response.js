@@ -96,7 +96,7 @@ export function withErrors(handler) {
       if (status >= 500) logServerError("API error", error);
       // Configuration problems are actionable and contain no secret values.
       // Do not collapse them into the generic 500 message shown to admins.
-      const safeConfigurationError = ["CONFIGURATION_REQUIRED", "MEDIA_CONFIGURATION_REQUIRED"].includes(error.code);
+      const safeConfigurationError = ["CONFIGURATION_REQUIRED", "MEDIA_CONFIGURATION_REQUIRED", "PAYMENT_CONFIGURATION_REQUIRED"].includes(error.code);
       return json(status, {
         error: error.code || (databaseError ? "DATABASE_UNAVAILABLE" : "INTERNAL_ERROR"),
         message: status < 500 || safeConfigurationError

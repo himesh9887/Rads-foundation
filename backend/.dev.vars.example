@@ -15,5 +15,9 @@ CLOUDINARY_API_KEY=
 CLOUDINARY_API_SECRET=
 MAX_IMAGE_SIZE_MB=10
 MAX_VIDEO_SIZE_MB=100
+# Razorpay payment gateway (server-side only; get Test/Live keys from Razorpay Dashboard -> Website and app settings -> API keys)
+RAZORPAY_KEY_ID=
+RAZORPAY_KEY_SECRET=
+RAZORPAY_WEBHOOK_SECRET=
 # Opt in only for local Wrangler development. Production always requires login.
 LOCAL_ADMIN_BYPASS=false

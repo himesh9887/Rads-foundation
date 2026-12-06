@@ -14,18 +14,20 @@ export const FOUNDATION = {
 };
 
 export const CONTACT = {
-  address: "Community Trust Building, Near Gram Panchayat Office, Kolhapur District, Maharashtra, India — 416001",
-  phone: "+91 98765 43210",
-  phoneRaw: "+919876543210",
+  address: "Village Chawandi Kalan, Post Titarka, Tehsil Tijara, District Khairthal-Tijara, Rajasthan — 301411",
+  phone: "+91 94618 27693",
+  phoneRaw: "+919461827693",
+  secondaryPhone: "+91 78219 10786",
+  secondaryPhoneRaw: "+917821910786",
   email: "contact@radsfoundation.org",
   officeHours: "Monday – Saturday, 9:30 AM – 6:00 PM IST",
   mapEmbedUrl:
-    "https://www.google.com/maps?q=Kolhapur,Maharashtra,India&output=embed",
+    "https://www.google.com/maps?q=Chawandi+Kalan,Tijara,Khairthal-Tijara,Rajasthan+301411,India&output=embed",
 };
 
 export const SOCIAL_LINKS = {
-  facebook: "https://facebook.com",
-  instagram: "https://instagram.com",
+  facebook: "https://www.facebook.com/share/1ANzsyqkNc/",
+  instagram: "https://www.instagram.com/radsfoundation1?utm_source=qr&evlk=MWJjNWIyZmljb2Rsdw==",
   twitter: "https://twitter.com",
   youtube: "https://youtube.com",
   linkedin: "https://linkedin.com",

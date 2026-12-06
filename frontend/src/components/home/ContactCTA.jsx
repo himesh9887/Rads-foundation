@@ -22,10 +22,15 @@ export default function ContactCTA() {
             <p className="mt-2 text-navy-500">
               हमारी टीम से संपर्क करें — हमें आपसे बात करके खुशी होगी।
             </p>
-            <div className="mt-4 flex flex-col items-center gap-3 text-sm font-semibold text-navy-600 sm:flex-row lg:justify-start">
+            <div className="mt-4 flex flex-col flex-wrap items-center gap-3 text-sm font-semibold text-navy-600 sm:flex-row lg:justify-start">
               <a href={`tel:${CONTACT.phoneRaw}`} className="flex items-center gap-2 hover:text-orange-600">
                 <Phone size={16} /> {CONTACT.phone}
               </a>
+              {CONTACT.secondaryPhone && (
+                <a href={`tel:${CONTACT.secondaryPhoneRaw}`} className="flex items-center gap-2 hover:text-orange-600">
+                  <Phone size={16} /> {CONTACT.secondaryPhone}
+                </a>
+              )}
               <a href={`mailto:${CONTACT.email}`} className="flex items-center gap-2 hover:text-orange-600">
                 <Mail size={16} /> {CONTACT.email}
               </a>

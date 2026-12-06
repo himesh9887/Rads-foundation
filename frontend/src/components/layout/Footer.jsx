@@ -91,10 +91,17 @@ export default function Footer() {
                 <span>{CONTACT.address}</span>
               </li>
               <li className="flex gap-2.5">
-                <Phone size={18} className="shrink-0 text-orange-400" />
-                <a href={`tel:${CONTACT.phoneRaw}`} className="hover:text-orange-400">
-                  {CONTACT.phone}
-                </a>
+                <Phone size={18} className="mt-0.5 shrink-0 text-orange-400" />
+                <div className="flex flex-col gap-1">
+                  <a href={`tel:${CONTACT.phoneRaw}`} className="hover:text-orange-400">
+                    {CONTACT.phone}
+                  </a>
+                  {CONTACT.secondaryPhone && (
+                    <a href={`tel:${CONTACT.secondaryPhoneRaw}`} className="hover:text-orange-400">
+                      {CONTACT.secondaryPhone}
+                    </a>
+                  )}
+                </div>
               </li>
               <li className="flex gap-2.5">
                 <Mail size={18} className="shrink-0 text-orange-400" />

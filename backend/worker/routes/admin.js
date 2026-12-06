@@ -24,6 +24,11 @@ import {
   listLocalEvents,
   updateLocalEvent,
 } from "../utils/localEventsStore.js";
+import {
+  getLocalPaymentsDashboardStats,
+  listLocalDonations,
+  listLocalDonors,
+} from "../utils/localPaymentsStore.js";
 
 async function sha1hex(message) {
   const encoder = new TextEncoder();
@@ -394,11 +399,20 @@ export const handleAdmin = withErrors(async (request, env, pathname) => {
 
   if (isLocalFallbackMode(env)) {
     if (resource === "dashboard" && request.method === "GET") {
-      const [stats, totalEvents] = await Promise.all([
+      const [stats, totalEvents, paymentStats] = await Promise.all([
         getLocalDashboardStats(env),
         countPublishedLocalEvents(env),
+        getLocalPaymentsDashboardStats(env),
       ]);
-      return json(200, { ...stats, totalEvents });
+      return json(200, { ...stats, ...paymentStats, totalEvents });
+    }
+    if (resource === "donors" && request.method === "GET" && !id) {
+      const { page, pageSize } = parsePagination(query);
+      return json(200, await listLocalDonors(env, { page, pageSize, search: query.search || "" }));
+    }
+    if (resource === "donations" && request.method === "GET" && !id) {
+      const { page, pageSize } = parsePagination(query);
+      return json(200, await listLocalDonations(env, { page, pageSize }));
     }
     if (resource === "gallery-categories" && request.method === "GET") {
       return json(200, { items: LOCAL_GALLERY_CATEGORIES, page: 1, pageSize: LOCAL_GALLERY_CATEGORIES.length, total: LOCAL_GALLERY_CATEGORIES.length });
