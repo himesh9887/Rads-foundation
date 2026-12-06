@@ -4,7 +4,7 @@ import Loader from "../../components/ui/Loader";
 import { useAdminAuth } from "./AdminAuthContext";
 
 export default function AdminProtectedRoute() {
-  const { status, refresh, admin } = useAdminAuth();
+  const { status, refresh } = useAdminAuth();
   const location = useLocation();
 
   useEffect(() => {
@@ -22,9 +22,6 @@ export default function AdminProtectedRoute() {
         state={{ from: `${location.pathname}${location.search}`, reason: "signin" }}
       />
     );
-  }
-  if (admin?.passwordChangeRequired && location.pathname !== "/admin/profile") {
-    return <Navigate to="/admin/profile" replace state={{ from: `${location.pathname}${location.search}`, reason: "password_change_required" }} />;
   }
   return <Outlet />;
 }

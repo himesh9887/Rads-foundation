@@ -9,6 +9,7 @@ import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { neon } from "@neondatabase/serverless";
 import worker from "../worker/index.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -194,6 +195,28 @@ const server = http.createServer(async (req, res) => {
   }
 });
 
+async function ensureReceiptsSchema() {
+  if (!process.env.DATABASE_URL) return;
+  try {
+    const sql = neon(process.env.DATABASE_URL);
+    await sql`CREATE TABLE IF NOT EXISTS "receipt_sequences" ("receipt_year" integer PRIMARY KEY NOT NULL, "current_value" integer DEFAULT 0 NOT NULL, "updated_at" timestamp with time zone DEFAULT now() NOT NULL)`;
+    await sql`CREATE TABLE IF NOT EXISTS "payment_receipts" ("id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL, "receipt_number" varchar(40) NOT NULL, "donation_id" uuid NOT NULL REFERENCES "donations"("id"), "payment_id" varchar(160) NOT NULL, "order_id" varchar(160), "donor_id" uuid REFERENCES "donors"("id"), "amount_paise" integer NOT NULL, "currency" varchar(3) DEFAULT 'INR' NOT NULL, "payment_method" varchar(60) NOT NULL, "payment_status" varchar(40) NOT NULL, "purpose" varchar(240), "document_type" varchar(30) DEFAULT 'donation_receipt' NOT NULL, "pdf_key" text, "download_token" varchar(100) NOT NULL, "refunded_paise" integer DEFAULT 0 NOT NULL, "created_at" timestamp with time zone DEFAULT now() NOT NULL, "updated_at" timestamp with time zone DEFAULT now() NOT NULL)`;
+    await sql`CREATE UNIQUE INDEX IF NOT EXISTS "payment_receipts_number_unique" ON "payment_receipts" USING btree ("receipt_number")`;
+    await sql`CREATE UNIQUE INDEX IF NOT EXISTS "payment_receipts_payment_unique" ON "payment_receipts" USING btree ("payment_id")`;
+    await sql`CREATE UNIQUE INDEX IF NOT EXISTS "payment_receipts_download_token_unique" ON "payment_receipts" USING btree ("download_token")`;
+    await sql`CREATE INDEX IF NOT EXISTS "payment_receipts_donation_idx" ON "payment_receipts" USING btree ("donation_id")`;
+    await sql`CREATE INDEX IF NOT EXISTS "payment_receipts_created_idx" ON "payment_receipts" USING btree ("created_at")`;
+    await sql`CREATE TABLE IF NOT EXISTS "payment_webhook_events" ("id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL, "provider" varchar(40) NOT NULL, "event_id" varchar(160) NOT NULL, "event_type" varchar(120) NOT NULL, "payment_id" varchar(160), "processing_status" varchar(30) DEFAULT 'received' NOT NULL, "processed_at" timestamp with time zone, "created_at" timestamp with time zone DEFAULT now() NOT NULL)`;
+    await sql`CREATE UNIQUE INDEX IF NOT EXISTS "payment_webhook_events_provider_event_unique" ON "payment_webhook_events" USING btree ("provider", "event_id")`;
+    await sql`CREATE INDEX IF NOT EXISTS "payment_webhook_events_payment_idx" ON "payment_webhook_events" USING btree ("payment_id")`;
+    await sql`CREATE TABLE IF NOT EXISTS "notification_logs" ("id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL, "receipt_id" uuid NOT NULL REFERENCES "payment_receipts"("id") ON DELETE cascade, "channel" varchar(20) NOT NULL, "recipient" varchar(254) NOT NULL, "delivery_status" varchar(30) NOT NULL, "provider_message_id" varchar(160), "error_message" text, "retry_count" integer DEFAULT 0 NOT NULL, "sent_at" timestamp with time zone, "created_at" timestamp with time zone DEFAULT now() NOT NULL)`;
+    await sql`CREATE INDEX IF NOT EXISTS "notification_logs_receipt_idx" ON "notification_logs" USING btree ("receipt_id")`;
+  } catch (error) {
+    console.warn("[render-server] Receipt schema check skipped:", error?.message || error);
+  }
+}
+
 server.listen(PORT, "0.0.0.0", () => {
   console.log(`RADS Foundation server listening on http://0.0.0.0:${PORT}`);
+  void ensureReceiptsSchema();
 });
