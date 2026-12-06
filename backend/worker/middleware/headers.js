@@ -2,6 +2,8 @@
  * Security and CORS headers for the Cloudflare Worker.
  */
 
+import { getAllowedOrigins } from "../utils/env.js";
+
 export function securityHeaders(headers) {
   headers.set("X-Content-Type-Options", "nosniff");
   headers.set("X-Frame-Options", "DENY");
@@ -11,13 +13,10 @@ export function securityHeaders(headers) {
 }
 
 export function corsHeaders(request, headers, env) {
-  const origin = request.headers.get("Origin");
-  const appUrl = env?.APP_URL || "";
+  const origin = request.headers.get("Origin")?.replace(/\/$/, "");
+  const allowed = getAllowedOrigins(env);
 
-  // Allow same origin and the configured app URL
-  const allowed = [appUrl].filter(Boolean);
-
-  if (origin && (allowed.includes(origin) || !appUrl)) {
+  if (origin && (allowed.includes(origin) || allowed.length === 0)) {
     headers.set("Access-Control-Allow-Origin", origin);
     headers.set("Access-Control-Allow-Credentials", "true");
     headers.set("Access-Control-Allow-Methods", "GET, POST, PATCH, DELETE, OPTIONS");

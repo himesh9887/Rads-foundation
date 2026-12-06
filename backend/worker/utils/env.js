@@ -55,6 +55,25 @@ export function isDevelopment(env) {
   return env?.ENVIRONMENT === "development";
 }
 
+export function getAllowedOrigins(env) {
+  const configured = String(env?.APP_URL || "")
+    .split(",")
+    .map((item) => item.trim().replace(/\/$/, ""))
+    .filter(Boolean);
+
+  if (env?.ENVIRONMENT === "production" && configured.some((url) => url.startsWith("https://"))) {
+    for (const origin of [
+      "https://radsfoundation.com",
+      "https://www.radsfoundation.com",
+      "https://rads-foundation.onrender.com",
+    ]) {
+      if (!configured.includes(origin)) configured.push(origin);
+    }
+  }
+
+  return configured;
+}
+
 export function hasDatabase(env) {
   return Boolean(env?.DATABASE_URL);
 }

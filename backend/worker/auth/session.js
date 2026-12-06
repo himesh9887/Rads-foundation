@@ -7,7 +7,7 @@
 import { and, eq, gt, isNull } from "drizzle-orm";
 import { adminSessions, adminUsers } from "../../server/db/schema.js";
 import { db } from "../utils/db.js";
-import { getEnv, isLocalFallbackMode } from "../utils/env.js";
+import { getAllowedOrigins, getEnv, isLocalFallbackMode } from "../utils/env.js";
 import { verifyLocalSession } from "../utils/localAuthStore.js";
 import { throwError } from "../utils/response.js";
 import { passwordHash, passwordMatches, randomBase64url, sha256hex } from "./crypto.js";
@@ -41,7 +41,7 @@ export function buildSetCookie(value, maxAge, isProduction) {
 // --- CSRF / origin check ---
 
 export function originAllowed(request, env) {
-  const origin = request.headers.get("Origin");
+  const origin = request.headers.get("Origin")?.replace(/\/$/, "");
   if (!origin) return true; // same-origin requests don't send Origin
   if (isLocalFallbackMode(env)) {
     try {
@@ -51,8 +51,8 @@ export function originAllowed(request, env) {
       return false;
     }
   }
-  const appUrl = getEnv(env).appUrl;
-  return origin === appUrl;
+  getEnv(env);
+  return getAllowedOrigins(env).includes(origin);
 }
 
 // --- Brute-force protection ---
