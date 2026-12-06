@@ -15,6 +15,7 @@
     "dev:full": "start cmd /k npm.cmd --prefix backend run dev && npm.cmd --prefix frontend run dev",
     "build": "npm --prefix frontend run build",
     "build:full": "npm --prefix frontend run build",
+    "start": "node backend/server/render.js",
     "preview": "npm --prefix frontend run preview",
     "lint": "eslint .",
     "test": "node --test backend/tests/**/*.test.js",

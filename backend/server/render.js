@@ -1,0 +1,199 @@
+/**
+ * Node.js HTTP server adapter for deploying RADS Foundation on Render (or any Node host).
+ * Bridges Node HTTP requests/responses to the Web-standard Worker handler in backend/worker/index.js
+ * and serves static assets from frontend/dist with SPA fallback.
+ */
+
+import http from "node:http";
+import fs from "node:fs/promises";
+import os from "node:os";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import worker from "../worker/index.js";
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const DIST_DIR = path.resolve(__dirname, "../../frontend/dist");
+const RECEIPTS_DIR = path.join(os.tmpdir(), "rads-receipts");
+const PORT = Number(process.env.PORT || 3000);
+
+const MIME_TYPES = {
+  ".html": "text/html; charset=utf-8",
+  ".js": "application/javascript; charset=utf-8",
+  ".mjs": "application/javascript; charset=utf-8",
+  ".css": "text/css; charset=utf-8",
+  ".json": "application/json; charset=utf-8",
+  ".svg": "image/svg+xml",
+  ".png": "image/png",
+  ".jpg": "image/jpeg",
+  ".jpeg": "image/jpeg",
+  ".webp": "image/webp",
+  ".gif": "image/gif",
+  ".ico": "image/x-icon",
+  ".txt": "text/plain; charset=utf-8",
+  ".woff": "font/woff",
+  ".woff2": "font/woff2",
+  ".pdf": "application/pdf",
+};
+
+function getMimeType(filePath) {
+  return MIME_TYPES[path.extname(filePath).toLowerCase()] || "application/octet-stream";
+}
+
+function createAssetsBinding(distDir) {
+  return {
+    async fetch(request) {
+      const url = new URL(request.url);
+      let reqPath = decodeURIComponent(url.pathname);
+      if (reqPath === "/") reqPath = "/index.html";
+
+      const candidate = path.resolve(distDir, `.${reqPath}`);
+      if (!candidate.startsWith(distDir)) {
+        return new Response("Forbidden", { status: 403 });
+      }
+
+      const tryReadFile = async (filePath) => {
+        try {
+          const stat = await fs.stat(filePath);
+          if (!stat.isFile()) return null;
+          const bytes = await fs.readFile(filePath);
+          const isHashedAsset = filePath.includes(`${path.sep}assets${path.sep}`);
+          return new Response(bytes, {
+            status: 200,
+            headers: {
+              "Content-Type": getMimeType(filePath),
+              "Cache-Control": isHashedAsset ? "public, max-age=31536000, immutable" : "no-cache",
+            },
+          });
+        } catch {
+          return null;
+        }
+      };
+
+      const direct = await tryReadFile(candidate);
+      if (direct) return direct;
+
+      // SPA fallback for client routes (e.g. /admin/login, /contact)
+      const fallback = await tryReadFile(path.join(distDir, "index.html"));
+      if (fallback) return fallback;
+
+      return new Response(
+        JSON.stringify({
+          error: "NOT_FOUND",
+          message: "Static assets are not available. Build the frontend before starting the server.",
+        }),
+        { status: 404, headers: { "Content-Type": "application/json; charset=utf-8" } }
+      );
+    },
+  };
+}
+
+function createReceiptsBinding(baseDir) {
+  const resolveKey = (key) => {
+    const safe = String(key || "").replace(/^\/+/, "");
+    const target = path.resolve(baseDir, safe);
+    if (!target.startsWith(baseDir)) throw new Error("Invalid receipt key");
+    return target;
+  };
+
+  return {
+    async put(key, value) {
+      const target = resolveKey(key);
+      await fs.mkdir(path.dirname(target), { recursive: true });
+      const data = value instanceof Uint8Array ? value : Buffer.from(value);
+      await fs.writeFile(target, data);
+    },
+    async get(key) {
+      try {
+        const target = resolveKey(key);
+        const bytes = await fs.readFile(target);
+        return {
+          body: bytes,
+          async arrayBuffer() {
+            return bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength);
+          },
+        };
+      } catch {
+        return null;
+      }
+    },
+  };
+}
+
+function buildWorkerEnv() {
+  return {
+    ...process.env,
+    ENVIRONMENT: process.env.ENVIRONMENT || "production",
+    MAX_IMAGE_SIZE_MB: process.env.MAX_IMAGE_SIZE_MB || "10",
+    MAX_VIDEO_SIZE_MB: process.env.MAX_VIDEO_SIZE_MB || "100",
+    ASSETS: createAssetsBinding(DIST_DIR),
+    RECEIPTS: createReceiptsBinding(RECEIPTS_DIR),
+  };
+}
+
+async function readNodeBody(req) {
+  const chunks = [];
+  for await (const chunk of req) {
+    chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk));
+  }
+  return Buffer.concat(chunks);
+}
+
+const workerEnv = buildWorkerEnv();
+
+const server = http.createServer(async (req, res) => {
+  try {
+    const proto = String(req.headers["x-forwarded-proto"] || "http").split(",")[0].trim();
+    const host = String(req.headers["x-forwarded-host"] || req.headers.host || `127.0.0.1:${PORT}`);
+    const url = new URL(req.url || "/", `${proto}://${host}`);
+
+    const headers = new Headers();
+    for (const [key, value] of Object.entries(req.headers)) {
+      if (value === undefined) continue;
+      if (Array.isArray(value)) {
+        for (const item of value) headers.append(key, item);
+      } else {
+        headers.set(key, value);
+      }
+    }
+
+    const method = (req.method || "GET").toUpperCase();
+    const hasBody = method !== "GET" && method !== "HEAD";
+    const body = hasBody ? await readNodeBody(req) : undefined;
+
+    const webRequest = new Request(url.toString(), { method, headers, body });
+    const webResponse = await worker.fetch(webRequest, workerEnv);
+
+    const setCookies =
+      typeof webResponse.headers.getSetCookie === "function" ? webResponse.headers.getSetCookie() : [];
+
+    webResponse.headers.forEach((value, key) => {
+      if (key.toLowerCase() === "set-cookie") return;
+      res.setHeader(key, value);
+    });
+    if (setCookies.length > 0) {
+      res.setHeader("Set-Cookie", setCookies);
+    }
+
+    res.statusCode = webResponse.status;
+    if (!webResponse.body || method === "HEAD") {
+      res.end();
+      return;
+    }
+
+    const buffer = Buffer.from(await webResponse.arrayBuffer());
+    res.end(buffer);
+  } catch (error) {
+    console.error("[render-server] Request error:", error);
+    if (!res.headersSent) {
+      res.statusCode = 500;
+      res.setHeader("Content-Type", "application/json; charset=utf-8");
+      res.end(JSON.stringify({ error: "INTERNAL_ERROR", message: "An unexpected server error occurred." }));
+    } else {
+      res.end();
+    }
+  }
+});
+
+server.listen(PORT, "0.0.0.0", () => {
+  console.log(`RADS Foundation server listening on http://0.0.0.0:${PORT}`);
+});
