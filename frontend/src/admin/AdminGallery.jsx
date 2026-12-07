@@ -25,7 +25,7 @@ function defaultTitleFromFile(fileName) {
   return base || "Gallery media";
 }
 
-function UploadButton({ type, uploadMode, onUploaded }) {
+function UploadButton({ type, uploadMode, maxBytes: configuredMaxBytes, onUploaded }) {
   const [uploading, setUploading] = useState(false);
   const [error, setError] = useState("");
 
@@ -38,12 +38,13 @@ function UploadButton({ type, uploadMode, onUploaded }) {
       const allowedTypes = type === "image"
         ? ["image/jpeg", "image/png", "image/webp"]
         : ["video/mp4", "video/webm"];
-      const maxBytes = type === "image" ? 10 * 1024 * 1024 : 100 * 1024 * 1024;
+      const maxBytes = configuredMaxBytes || (type === "image" ? 10 * 1024 * 1024 : 25 * 1024 * 1024);
+      const maxMb = Math.max(1, Math.round(maxBytes / (1024 * 1024)));
       if (!allowedTypes.includes(file.type)) {
         throw new Error(`Unsupported ${type} format. Use ${type === "image" ? "JPG, PNG, or WebP" : "MP4 or WebM"}.`);
       }
       if (file.size > maxBytes) {
-        throw new Error(`${type === "image" ? "Images" : "Videos"} must be ${type === "image" ? "10 MB" : "100 MB"} or smaller.`);
+        throw new Error(`${type === "image" ? "Images" : "Videos"} must be ${maxMb} MB or smaller.`);
       }
 
       let media;
@@ -100,6 +101,38 @@ function UploadButton({ type, uploadMode, onUploaded }) {
   );
 }
 
+function GalleryMediaPreview({ item }) {
+  const [broken, setBroken] = useState(false);
+
+  if (item.media?.type === "video" && item.media?.secureUrl && !broken) {
+    return (
+      <video
+        src={item.media.secureUrl}
+        controls
+        preload="metadata"
+        onError={() => setBroken(true)}
+        className="aspect-[4/3] w-full bg-black object-cover"
+      />
+    );
+  }
+  if (item.media?.secureUrl && !broken) {
+    return (
+      <img
+        src={item.media.secureUrl}
+        alt={item.altText || item.title}
+        onError={() => setBroken(true)}
+        className="aspect-[4/3] w-full object-cover"
+      />
+    );
+  }
+  return (
+    <div className="flex aspect-[4/3] flex-col items-center justify-center gap-1 bg-navy-50 text-navy-300">
+      <Image size={32} />
+      {broken && <span className="text-xs font-medium text-navy-400">Media unavailable</span>}
+    </div>
+  );
+}
+
 export default function AdminGallery() {
   const [items, setItems] = useState([]);
   const [total, setTotal] = useState(0);
@@ -114,6 +147,7 @@ export default function AdminGallery() {
   const [form, setForm] = useState(EMPTY_FORM);
   const [saving, setSaving] = useState(false);
   const [uploadMode, setUploadMode] = useState("local");
+  const [uploadLimits, setUploadLimits] = useState({ maxImageBytes: 10 * 1024 * 1024, maxVideoBytes: 25 * 1024 * 1024 });
   const [categories, setCategories] = useState([]);
 
   const load = useCallback(async () => {
@@ -140,7 +174,15 @@ export default function AdminGallery() {
 
   useEffect(() => {
     adminApi.list("upload-config")
-      .then((config) => setUploadMode(config?.mode || "unconfigured"))
+      .then((config) => {
+        setUploadMode(config?.mode || "unconfigured");
+        if (config?.maxImageBytes || config?.maxVideoBytes) {
+          setUploadLimits({
+            maxImageBytes: config.maxImageBytes || 10 * 1024 * 1024,
+            maxVideoBytes: config.maxVideoBytes || 25 * 1024 * 1024,
+          });
+        }
+      })
       .catch(() => setUploadMode("unconfigured"));
   }, []);
 
@@ -258,8 +300,8 @@ export default function AdminGallery() {
             </Link>
             {canUpload ? (
               <>
-                <UploadButton type="image" uploadMode={uploadMode} onUploaded={openNewItemForm} />
-                <UploadButton type="video" uploadMode={uploadMode} onUploaded={openNewItemForm} />
+                <UploadButton type="image" uploadMode={uploadMode} maxBytes={uploadLimits.maxImageBytes} onUploaded={openNewItemForm} />
+                <UploadButton type="video" uploadMode={uploadMode} maxBytes={uploadLimits.maxVideoBytes} onUploaded={openNewItemForm} />
               </>
             ) : (
               <span className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-2.5 text-sm font-bold text-amber-700">
@@ -396,13 +438,7 @@ export default function AdminGallery() {
         <div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-3">
           {filtered.map((item) => (
             <article key={item.id} className="overflow-hidden rounded-2xl border border-navy-100 bg-white shadow-soft">
-              {item.media?.type === "video" ? (
-                <video src={item.media.secureUrl} controls preload="metadata" className="aspect-[4/3] w-full bg-black object-cover" />
-              ) : item.media?.secureUrl ? (
-                <img src={item.media.secureUrl} alt={item.altText || item.title} className="aspect-[4/3] w-full object-cover" />
-              ) : (
-                <div className="flex aspect-[4/3] items-center justify-center bg-navy-50"><Image size={32} className="text-navy-200" /></div>
-              )}
+              <GalleryMediaPreview item={item} />
               <div className="p-4">
                 <div className="flex items-start justify-between gap-2">
                   <h3 className="font-bold text-navy-900">{item.title}</h3>

@@ -120,14 +120,85 @@ function createReceiptsBinding(baseDir) {
   };
 }
 
+let mediaTablePromise = null;
+
+function ensureMediaBlobsTable(sql) {
+  if (!mediaTablePromise) {
+    mediaTablePromise = sql`CREATE TABLE IF NOT EXISTS "media_blobs" ("key" text PRIMARY KEY NOT NULL, "content_type" text NOT NULL, "byte_length" integer NOT NULL, "data_base64" text NOT NULL, "created_at" timestamp with time zone DEFAULT now() NOT NULL)`.catch((err) => {
+      mediaTablePromise = null;
+      throw err;
+    });
+  }
+  return mediaTablePromise;
+}
+
+function createDatabaseMediaBinding(databaseUrl) {
+  if (!databaseUrl) return undefined;
+  const sql = neon(databaseUrl);
+
+  return {
+    async put(key, value, options = {}) {
+      await ensureMediaBlobsTable(sql);
+      const buf = value instanceof ArrayBuffer ? Buffer.from(value) : Buffer.from(value);
+      const contentType = options?.httpMetadata?.contentType || "application/octet-stream";
+      const base64 = buf.toString("base64");
+      await sql`
+        INSERT INTO "media_blobs" ("key", "content_type", "byte_length", "data_base64")
+        VALUES (${key}, ${contentType}, ${buf.byteLength}, ${base64})
+        ON CONFLICT ("key") DO UPDATE SET
+          "content_type" = EXCLUDED."content_type",
+          "byte_length" = EXCLUDED."byte_length",
+          "data_base64" = EXCLUDED."data_base64"
+      `;
+    },
+    async head(key) {
+      await ensureMediaBlobsTable(sql);
+      const rows = await sql`SELECT "content_type", "byte_length" FROM "media_blobs" WHERE "key" = ${key} LIMIT 1`;
+      const row = rows[0];
+      if (!row) return null;
+      return {
+        size: Number(row.byte_length),
+        writeHttpMetadata(headers) {
+          headers.set("Content-Type", row.content_type);
+        },
+      };
+    },
+    async get(key, options = {}) {
+      await ensureMediaBlobsTable(sql);
+      const rows = await sql`SELECT "content_type", "byte_length", "data_base64" FROM "media_blobs" WHERE "key" = ${key} LIMIT 1`;
+      const row = rows[0];
+      if (!row) return null;
+      const full = Buffer.from(row.data_base64, "base64");
+      const slice = options?.range
+        ? full.subarray(
+            Number(options.range.offset || 0),
+            Number(options.range.offset || 0) + Number(options.range.length ?? full.byteLength)
+          )
+        : full;
+      return {
+        size: slice.byteLength,
+        body: slice,
+        writeHttpMetadata(headers) {
+          headers.set("Content-Type", row.content_type);
+        },
+      };
+    },
+    async delete(key) {
+      await ensureMediaBlobsTable(sql);
+      await sql`DELETE FROM "media_blobs" WHERE "key" = ${key}`;
+    },
+  };
+}
+
 function buildWorkerEnv() {
   return {
     ...process.env,
     ENVIRONMENT: process.env.ENVIRONMENT || "production",
     MAX_IMAGE_SIZE_MB: process.env.MAX_IMAGE_SIZE_MB || "10",
-    MAX_VIDEO_SIZE_MB: process.env.MAX_VIDEO_SIZE_MB || "100",
+    MAX_VIDEO_SIZE_MB: process.env.MAX_VIDEO_SIZE_MB || "25",
     ASSETS: createAssetsBinding(DIST_DIR),
     RECEIPTS: createReceiptsBinding(RECEIPTS_DIR),
+    LOCAL_MEDIA: createDatabaseMediaBinding(process.env.DATABASE_URL),
   };
 }
 

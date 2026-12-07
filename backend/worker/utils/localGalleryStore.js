@@ -73,8 +73,9 @@ export async function saveUploadedFileToR2(env, file, limits) {
 
   const maxBytes = isImage ? limits.maxImageBytes : limits.maxVideoBytes;
   if (file.size > maxBytes) {
+    const maxMb = Math.max(1, Math.round(maxBytes / (1024 * 1024)));
     throwError(
-      isImage ? "Images must be 10 MB or smaller." : "Videos must be 100 MB or smaller.",
+      isImage ? `Images must be ${maxMb} MB or smaller.` : `Videos must be ${maxMb} MB or smaller.`,
       400,
       "FILE_TOO_LARGE"
     );

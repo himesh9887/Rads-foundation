@@ -4,7 +4,7 @@
  */
 
 import { count, desc, eq, ilike, sql } from "drizzle-orm";
-import { getCloudinaryEnv, getUploadLimits, hasCloudinary, isDevelopment, isLocalFallbackMode } from "../utils/env.js";
+import { getCloudinaryEnv, getUploadLimits, hasCloudinary, isLocalFallbackMode } from "../utils/env.js";
 import {
   LOCAL_GALLERY_CATEGORIES,
   createLocalGalleryItem,
@@ -338,6 +338,20 @@ async function deleteRecord(resource, id, admin, envObj) {
   if (!table || resource === "activity-logs") throwError("This resource cannot be deleted.", 400);
   const [record] = await db(envObj).delete(table).where(eq(table.id, id)).returning();
   if (!record) throwError("Record not found.", 404, "NOT_FOUND");
+
+  if (resource === "gallery" && record.mediaId && envObj?.LOCAL_MEDIA) {
+    try {
+      const [media] = await db(envObj).select().from(mediaAssets).where(eq(mediaAssets.id, record.mediaId)).limit(1);
+      if (media?.cloudinaryPublicId?.startsWith("local/")) {
+        const key = media.cloudinaryPublicId.replace(/^local\//, "");
+        await envObj.LOCAL_MEDIA.delete?.(key);
+        await db(envObj).delete(mediaAssets).where(eq(mediaAssets.id, media.id));
+      }
+    } catch {
+      // Best-effort blob cleanup after deleting gallery item
+    }
+  }
+
   await logActivity(envObj, admin.id, `${resource}.deleted`, resource, id);
 }
 
@@ -364,16 +378,16 @@ export const handleAdmin = withErrors(async (request, env, pathname) => {
     const limits = getUploadLimits(env);
     const mode = hasCloudinary(env)
       ? "cloudinary"
-      : isDevelopment(env) && env.LOCAL_MEDIA
+      : env.LOCAL_MEDIA
         ? "local"
         : "unconfigured";
     return json(200, { mode, ...limits });
   }
 
-  // Local development file upload (stored in Wrangler local R2 bucket)
+  // Built-in media upload (Wrangler local R2 bucket in dev, or Neon DB blob store on Render)
   if (resource === "local-upload" && request.method === "POST") {
-    if (!isDevelopment(env) || !env.LOCAL_MEDIA) {
-      throwError("Local media upload is only available in local development mode.", 403, "LOCAL_UPLOAD_UNAVAILABLE");
+    if (!env.LOCAL_MEDIA) {
+      throwError("Media storage is not configured on this server.", 503, "MEDIA_CONFIGURATION_REQUIRED");
     }
     const formData = await request.formData();
     const file = formData.get("file");

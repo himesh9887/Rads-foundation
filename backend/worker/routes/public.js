@@ -13,7 +13,7 @@ import {
   websiteContent,
 } from "../../server/db/schema.js";
 import { db } from "../utils/db.js";
-import { isDevelopment, isLocalFallbackMode } from "../utils/env.js";
+import { isLocalFallbackMode } from "../utils/env.js";
 import { listLocalGallery, serveLocalMediaResponse } from "../utils/localGalleryStore.js";
 import { getLocalEventBySlug, listLocalEvents } from "../utils/localEventsStore.js";
 import { json, methodNotAllowed, withErrors, throwError } from "../utils/response.js";
@@ -23,7 +23,6 @@ export const handlePublic = withErrors(async (request, env, pathname) => {
   if (request.method !== "GET") return methodNotAllowed(["GET"]);
 
   if (pathname.startsWith("/api/public/local-media/")) {
-    if (!isDevelopment(env)) throwError("Media file not found.", 404, "NOT_FOUND");
     const key = pathname.replace("/api/public/local-media/", "");
     return serveLocalMediaResponse(request, env, key);
   }
