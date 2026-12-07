@@ -1,3 +1,71 @@
-import { useState } from "react";
-import { DemoNotice, PageHeader } from "./components/AdminUI";
-export default function AdminSettings() { const [notice, setNotice] = useState(""); return <div className="space-y-6"><PageHeader title="Settings" description="Configuration UI for the secure backend phase." /><DemoNotice />{notice && <p className="rounded-xl bg-navy-50 p-3 text-sm">{notice}</p>}<form onSubmit={(e) => { e.preventDefault(); setNotice("Settings preview saved in this page only; no configuration has changed."); }} className="grid gap-6 xl:grid-cols-2"><section className="rounded-2xl border bg-white p-6 shadow-soft"><h2 className="font-extrabold">General settings</h2>{[["Organisation name", "RADS Foundation"], ["Contact email", "hello@radsfoundation.org"], ["Contact phone", "+91 00000 00000"], ["Address", "Kolhapur, Maharashtra"]].map(([label, value]) => <label key={label} className="mt-4 block text-sm font-bold">{label}<input defaultValue={value} className="mt-1 min-h-11 w-full rounded-xl border px-3 font-normal" /></label>)}</section><section className="rounded-2xl border bg-white p-6 shadow-soft"><h2 className="font-extrabold">Payment settings</h2><div className="mt-5 space-y-3 text-sm"><p className="rounded-xl bg-amber-50 p-3"><b>Gateway status:</b> Not Connected</p><p className="rounded-xl bg-navy-50 p-3"><b>Mode:</b> Test / Live UI preview only</p><p className="rounded-xl bg-navy-50 p-3"><b>Webhook status:</b> Not Configured</p></div><p className="mt-5 text-sm text-navy-500">No gateway keys, secrets, or payment credentials are requested or stored in Phase 1.</p></section><button className="w-fit rounded-xl bg-navy-900 px-4 py-2.5 text-sm font-bold text-white">Save demo settings</button></form></div>; }
+import { useEffect, useState } from "react";
+import { adminApi } from "../services/adminApi";
+import { CONTACT, FOUNDATION } from "../utils/constants";
+import { PageHeader } from "./components/AdminUI";
+
+export default function AdminSettings() {
+  const [uploadConfig, setUploadConfig] = useState(null);
+
+  useEffect(() => {
+    adminApi.list("upload-config")
+      .then((cfg) => setUploadConfig(cfg))
+      .catch(() => setUploadConfig(null));
+  }, []);
+
+  const storageLabel =
+    uploadConfig?.mode === "cloudinary"
+      ? "Cloudinary CDN Connected"
+      : uploadConfig?.mode === "local"
+        ? "Built-in Database Media Storage Active"
+        : "Checking storage status…";
+
+  return (
+    <div className="space-y-6">
+      <PageHeader
+        title="Settings & payments"
+        description="Live organisation details and server integration status."
+      />
+
+      <div className="grid gap-6 xl:grid-cols-2">
+        <section className="rounded-2xl border border-navy-100 bg-white p-6 shadow-soft">
+          <h2 className="text-lg font-extrabold text-navy-900">Organisation details</h2>
+          <p className="mt-1 text-xs text-navy-400">Synced from website configuration</p>
+          <div className="mt-5 space-y-4 text-sm">
+            {[
+              ["Organisation name", FOUNDATION.name],
+              ["Contact email", CONTACT.email],
+              ["Primary phone", CONTACT.phone],
+              ["Secondary phone", CONTACT.secondaryPhone],
+              ["Address", CONTACT.address],
+              ["Office hours", CONTACT.officeHours],
+            ].map(([label, value]) => (
+              <div key={label} className="rounded-xl border border-navy-100 bg-offwhite px-4 py-3">
+                <p className="text-xs font-bold uppercase tracking-wide text-navy-400">{label}</p>
+                <p className="mt-1 font-semibold text-navy-800">{value}</p>
+              </div>
+            ))}
+          </div>
+        </section>
+
+        <section className="rounded-2xl border border-navy-100 bg-white p-6 shadow-soft">
+          <h2 className="text-lg font-extrabold text-navy-900">Server &amp; payment status</h2>
+          <p className="mt-1 text-xs text-navy-400">Configured via secure server environment variables</p>
+          <div className="mt-5 space-y-3 text-sm">
+            <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-emerald-900">
+              <p className="font-bold">Database</p>
+              <p className="mt-0.5 text-xs">Neon PostgreSQL (Live)</p>
+            </div>
+            <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-emerald-900">
+              <p className="font-bold">Payment Gateway</p>
+              <p className="mt-0.5 text-xs">Razorpay Checkout (Server-verified orders &amp; receipts)</p>
+            </div>
+            <div className="rounded-xl border border-navy-100 bg-navy-50 p-4 text-navy-900">
+              <p className="font-bold">Media Storage</p>
+              <p className="mt-0.5 text-xs">{storageLabel}</p>
+            </div>
+          </div>
+        </section>
+      </div>
+    </div>
+  );
+}

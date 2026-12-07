@@ -2,7 +2,6 @@ import { useState } from "react";
 import { BarChart3, CalendarDays, FilePenLine, HandCoins, Image, LayoutDashboard, LogOut, MailQuestion, Menu, ReceiptText, Settings, UserRound, Users, WalletCards, X } from "lucide-react";
 import { Link, NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
 import AdminBrand from "./components/AdminBrand";
-import { demoAdmin } from "./mock/adminMockData";
 import { adminApi } from "../services/adminApi";
 import { useAdminAuth } from "./auth/AdminAuthContext";
 
@@ -106,7 +105,7 @@ export default function AdminLayout() {
   const [mobileOpen, setMobileOpen] = useState(false);
   const { pathname } = useLocation();
   const { admin } = useAdminAuth();
-  const displayName = admin?.loginId || demoAdmin.name;
+  const displayName = admin?.loginId || "RADS Admin";
   const initials = String(displayName).slice(0, 2).toUpperCase();
   return (
     <div className="min-h-screen bg-offwhite">

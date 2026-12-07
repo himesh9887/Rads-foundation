@@ -23,20 +23,27 @@ export function PageHeader({ eyebrow = "RADS ADMIN", title, description, action 
 }
 
 const TONES = {
-  Verified: "bg-emerald-50 text-emerald-700 ring-emerald-200",
-  Successful: "bg-emerald-50 text-emerald-700 ring-emerald-200",
-  Pending: "bg-amber-50 text-amber-700 ring-amber-200",
-  Failed: "bg-red-50 text-red-700 ring-red-200",
-  Refunded: "bg-violet-50 text-violet-700 ring-violet-200",
-  Published: "bg-emerald-50 text-emerald-700 ring-emerald-200",
-  Draft: "bg-amber-50 text-amber-700 ring-amber-200",
-  New: "bg-blue-50 text-blue-700 ring-blue-200",
-  "In Progress": "bg-amber-50 text-amber-700 ring-amber-200",
-  Resolved: "bg-emerald-50 text-emerald-700 ring-emerald-200",
+  verified: "bg-emerald-50 text-emerald-700 ring-emerald-200",
+  captured: "bg-emerald-50 text-emerald-700 ring-emerald-200",
+  successful: "bg-emerald-50 text-emerald-700 ring-emerald-200",
+  pending: "bg-amber-50 text-amber-700 ring-amber-200",
+  failed: "bg-red-50 text-red-700 ring-red-200",
+  cancelled: "bg-red-50 text-red-700 ring-red-200",
+  refunded: "bg-violet-50 text-violet-700 ring-violet-200",
+  published: "bg-emerald-50 text-emerald-700 ring-emerald-200",
+  draft: "bg-amber-50 text-amber-700 ring-amber-200",
+  archived: "bg-navy-50 text-navy-600 ring-navy-200",
+  new: "bg-blue-50 text-blue-700 ring-blue-200",
+  in_progress: "bg-amber-50 text-amber-700 ring-amber-200",
+  "in progress": "bg-amber-50 text-amber-700 ring-amber-200",
+  resolved: "bg-emerald-50 text-emerald-700 ring-emerald-200",
 };
 
 export function StatusBadge({ status }) {
-  return <span className={`inline-flex rounded-full px-2.5 py-1 text-xs font-bold ring-1 ring-inset ${TONES[status] || "bg-navy-50 text-navy-600 ring-navy-200"}`}>{status}</span>;
+  const raw = String(status || "unknown");
+  const key = raw.toLowerCase();
+  const label = raw.replace(/_/g, " ").replace(/\b\w/g, (c) => c.toUpperCase());
+  return <span className={`inline-flex rounded-full px-2.5 py-1 text-xs font-bold ring-1 ring-inset ${TONES[key] || "bg-navy-50 text-navy-600 ring-navy-200"}`}>{label}</span>;
 }
 
 export function EmptyState({ title = "Nothing to show", description = "Try changing your filters or add an item when the backend is connected." }) {

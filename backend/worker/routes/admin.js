@@ -3,7 +3,7 @@
  * All routes require authentication + CSRF for mutations.
  */
 
-import { count, desc, eq, ilike, sql } from "drizzle-orm";
+import { and, count, desc, eq, ilike, or, sql } from "drizzle-orm";
 import { getCloudinaryEnv, getUploadLimits, hasCloudinary, isLocalFallbackMode } from "../utils/env.js";
 import {
   LOCAL_GALLERY_CATEGORIES,
@@ -38,6 +38,7 @@ async function sha1hex(message) {
 }
 import {
   activityLogs,
+  adminUsers,
   campaigns,
   donors,
   donations,
@@ -131,18 +132,99 @@ async function listResource(resource, query, envObj) {
     ]);
     return { items: rows.map(({ event, media }) => ({ ...event, media })), page, pageSize, total: totalRow[0].total };
   }
-  const search = String(query.search || "").trim();
+  const search = String(query.search || "").trim().replace(/[%_]/g, "");
+  const status = String(query.status || "").trim();
+
+  if (resource === "donations") {
+    const clauses = [];
+    if (status) clauses.push(eq(donations.status, status));
+    if (search) {
+      clauses.push(
+        or(
+          ilike(donors.fullName, `%${search}%`),
+          ilike(donors.email, `%${search}%`),
+          ilike(donors.mobile, `%${search}%`),
+          ilike(donations.paymentReference, `%${search}%`)
+        )
+      );
+    }
+    const where = clauses.length ? and(...clauses) : undefined;
+    const [rows, totalRow] = await Promise.all([
+      db(envObj)
+        .select({ donation: donations, donor: donors })
+        .from(donations)
+        .leftJoin(donors, eq(donations.donorId, donors.id))
+        .where(where)
+        .orderBy(desc(donations.createdAt))
+        .limit(pageSize)
+        .offset((page - 1) * pageSize),
+      db(envObj)
+        .select({ total: count() })
+        .from(donations)
+        .leftJoin(donors, eq(donations.donorId, donors.id))
+        .where(where),
+    ]);
+    return {
+      items: rows.map(({ donation, donor }) => ({ ...donation, donor })),
+      page,
+      pageSize,
+      total: Number(totalRow[0]?.total || 0),
+    };
+  }
+
+  if (resource === "activity-logs") {
+    const clauses = [];
+    if (search) {
+      clauses.push(
+        or(
+          ilike(activityLogs.action, `%${search}%`),
+          ilike(activityLogs.entityType, `%${search}%`),
+          ilike(adminUsers.loginId, `%${search}%`)
+        )
+      );
+    }
+    const where = clauses.length ? and(...clauses) : undefined;
+    const [rows, totalRow] = await Promise.all([
+      db(envObj)
+        .select({ log: activityLogs, adminUser: adminUsers })
+        .from(activityLogs)
+        .leftJoin(adminUsers, eq(activityLogs.adminId, adminUsers.id))
+        .where(where)
+        .orderBy(desc(activityLogs.createdAt))
+        .limit(pageSize)
+        .offset((page - 1) * pageSize),
+      db(envObj)
+        .select({ total: count() })
+        .from(activityLogs)
+        .leftJoin(adminUsers, eq(activityLogs.adminId, adminUsers.id))
+        .where(where),
+    ]);
+    return {
+      items: rows.map(({ log, adminUser }) => ({ ...log, adminLoginId: adminUser?.loginId || null })),
+      page,
+      pageSize,
+      total: Number(totalRow[0]?.total || 0),
+    };
+  }
+
+  const clauses = [];
+  if (status && table.status) clauses.push(eq(table.status, status));
   const titleColumn = table.title || table.fullName || table.name || table.action;
-  const where = search && titleColumn
-    ? ilike(titleColumn, `%${search.replace(/[%_]/g, "")}%`)
-    : undefined;
+  if (search && titleColumn) {
+    clauses.push(
+      resource === "enquiries"
+        ? or(ilike(enquiries.name, `%${search}%`), ilike(enquiries.email, `%${search}%`), ilike(enquiries.subject, `%${search}%`))
+        : ilike(titleColumn, `%${search}%`)
+    );
+  }
+  const where = clauses.length ? and(...clauses) : undefined;
 
   const [items, totalRow] = await Promise.all([
     db(envObj).select().from(table).where(where).orderBy(desc(table.createdAt)).limit(pageSize).offset((page - 1) * pageSize),
     db(envObj).select({ total: count() }).from(table).where(where),
   ]);
 
-  return { items, page, pageSize, total: totalRow[0].total };
+  return { items, page, pageSize, total: Number(totalRow[0]?.total || 0) };
 }
 
 async function verifyCloudinaryAsset(envObj, type, publicId) {
@@ -358,8 +440,31 @@ async function deleteRecord(resource, id, admin, envObj) {
 async function getRecord(resource, id, envObj) {
   const table = resources[resource];
   if (!table) throwError("Unknown resource.", 400);
+
+  if (resource === "donations") {
+    const [row] = await db(envObj)
+      .select({ donation: donations, donor: donors })
+      .from(donations)
+      .leftJoin(donors, eq(donations.donorId, donors.id))
+      .where(eq(donations.id, id))
+      .limit(1);
+    if (!row) throwError("Record not found.", 404, "NOT_FOUND");
+    return { ...row.donation, donor: row.donor };
+  }
+
   const [record] = await db(envObj).select().from(table).where(eq(table.id, id)).limit(1);
   if (!record) throwError("Record not found.", 404, "NOT_FOUND");
+
+  if (resource === "donors") {
+    const donorDonations = await db(envObj)
+      .select()
+      .from(donations)
+      .where(eq(donations.donorId, id))
+      .orderBy(desc(donations.createdAt))
+      .limit(50);
+    return { ...record, donations: donorDonations };
+  }
+
   return record;
 }
 
@@ -472,6 +577,9 @@ export const handleAdmin = withErrors(async (request, env, pathname) => {
         return new Response(null, { status: 204 });
       }
       return methodNotAllowed(["GET", "POST", "PATCH", "DELETE"]);
+    }
+    if (request.method === "GET" && ["campaigns", "enquiries", "activity-logs", "content", "programs"].includes(resource) && !id) {
+      return json(200, { items: [], page: 1, pageSize: 25, total: 0 });
     }
     throwError("This admin section requires Neon DATABASE_URL to be configured in backend/.dev.vars.", 503, "CONFIGURATION_REQUIRED");
   }
