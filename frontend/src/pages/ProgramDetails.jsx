@@ -12,6 +12,13 @@ import { galleryItems } from "../data/gallery";
 import { useDonationModal } from "../context/DonationModalContext";
 import NotFound from "./NotFound";
 
+const PROGRAM_IMAGE_KEYS = {
+  "food-relief": "programFood",
+  education: "programEducation",
+  healthcare: "programHealthcare",
+  "women-empowerment": "programWomen",
+};
+
 export default function ProgramDetails({ forcedSlug }) {
   const params = useParams();
   const slug = forcedSlug || params.slug;
@@ -67,6 +74,7 @@ export default function ProgramDetails({ forcedSlug }) {
               <ThemedVisual
                 theme={program.theme}
                 seed={2}
+                srcKey={PROGRAM_IMAGE_KEYS[program.slug]}
                 alt={`Illustration representing the ${program.title} program`}
                 className="aspect-[4/3] w-full"
                 iconSize={80}

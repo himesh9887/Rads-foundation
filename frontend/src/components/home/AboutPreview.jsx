@@ -37,6 +37,7 @@ export default function AboutPreview() {
             <ThemedVisual
               theme="community"
               seed={2}
+              srcKey="aboutMission"
               alt="Illustration representing community upliftment work by RADS"
               className="aspect-[4/3] w-full"
               iconSize={72}

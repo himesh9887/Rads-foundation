@@ -17,7 +17,13 @@
  */
 export const IMAGE_SOURCES = {
   heroHome: null,
-  aboutMission: null,
+  aboutMission: "/media/rads/gallery/rads-activity-07.jpeg",
+  educationImpact: "/media/rads/gallery/rads-activity-03.jpeg",
+  ruralStory: "/media/rads/gallery/rads-activity-04.jpeg",
+  programFood: "/media/rads/gallery/rads-activity-20.jpeg",
+  programEducation: "/media/rads/gallery/rads-activity-03.jpeg",
+  programHealthcare: "/media/rads/gallery/rads-activity-09.jpeg",
+  programWomen: "/media/rads/gallery/rads-activity-01.jpeg",
   donateHero: null,
 };
 

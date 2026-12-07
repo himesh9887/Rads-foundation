@@ -46,6 +46,7 @@ export default function ImpactStory() {
             <ThemedVisual
               theme="education"
               seed={3}
+              srcKey="educationImpact"
               alt="Illustration representing a rural education success story"
               className="aspect-[4/3] w-full"
               iconSize={80}

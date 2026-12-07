@@ -51,6 +51,7 @@ export default function OurStory() {
             <ThemedVisual
               theme="rural"
               seed={1}
+              srcKey="ruralStory"
               alt="Illustration representing the foundation's rural development journey"
               className="aspect-[4/3] w-full"
               iconSize={80}

@@ -7,6 +7,7 @@ import GalleryFilter from "../components/gallery/GalleryFilter";
 import GalleryCard from "../components/gallery/GalleryCard";
 import GalleryLightbox from "../components/gallery/GalleryLightbox";
 import { apiRequest } from "../services/apiClient";
+import { galleryCategories, galleryItems } from "../data/gallery";
 
 export default function Gallery() {
   const [activeCategory, setActiveCategory] = useState("All");
@@ -20,7 +21,7 @@ export default function Gallery() {
     apiRequest("/api/public/gallery?pageSize=100")
       .then((data) => {
         if (!mounted) return;
-        setItems(data.items.map(({ item, media, category }) => ({
+        const apiItems = data.items.map(({ item, media, category }) => ({
           id: item.id,
           title: item.title,
           shortDescription: item.shortDescription || "",
@@ -30,10 +31,11 @@ export default function Gallery() {
           src: media?.secureUrl,
           poster: media?.thumbnailUrl || undefined,
           category: category?.name || "Other",
-        })).filter((item) => item.src));
-        setCategories(["All", ...data.categories.map((category) => category.name)]);
+        })).filter((item) => item.src);
+        setItems([...galleryItems, ...apiItems]);
+        setCategories([...new Set([...galleryCategories, ...data.categories.map((category) => category.name)])]);
       })
-      .catch(() => mounted && setItems([]))
+      .catch(() => mounted && setItems(galleryItems))
       .finally(() => mounted && setLoading(false));
     return () => { mounted = false; };
   }, []);

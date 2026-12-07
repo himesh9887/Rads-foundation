@@ -5,6 +5,7 @@ import Button from "../ui/Button";
 import GalleryCard from "../gallery/GalleryCard";
 import GalleryLightbox from "../gallery/GalleryLightbox";
 import { apiRequest } from "../../services/apiClient";
+import { galleryItems } from "../../data/gallery";
 
 export default function GalleryPreview() {
   const [activeIndex, setActiveIndex] = useState(null);
@@ -13,7 +14,9 @@ export default function GalleryPreview() {
   useEffect(() => {
     let mounted = true;
     apiRequest("/api/public/gallery?placement=home&pageSize=8")
-      .then((data) => mounted && setPreview(data.items.map(({ item, media, category }) => ({
+      .then((data) => {
+        if (!mounted) return;
+        const apiItems = data.items.map(({ item, media, category }) => ({
         id: item.id,
         title: item.title,
         shortDescription: item.shortDescription || "",
@@ -23,8 +26,10 @@ export default function GalleryPreview() {
         src: media?.secureUrl,
         poster: media?.thumbnailUrl || undefined,
         category: category?.name || "Other",
-      })).filter((item) => item.src)))
-      .catch(() => mounted && setPreview([]));
+        })).filter((item) => item.src);
+        setPreview([...galleryItems, ...apiItems].slice(0, 8));
+      })
+      .catch(() => mounted && setPreview(galleryItems.slice(0, 8)));
     return () => { mounted = false; };
   }, []);
 
