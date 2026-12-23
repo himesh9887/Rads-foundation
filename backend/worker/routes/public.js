@@ -5,7 +5,10 @@
 
 import { and, asc, desc, eq, sql } from "drizzle-orm";
 import {
+  campaigns,
+  donations,
   events,
+  expenses,
   programs,
   galleryItems,
   galleryCategories,
@@ -55,9 +58,15 @@ export const handlePublic = withErrors(async (request, env, pathname) => {
       const { rows } = await listLocalEvents(env, { page, pageSize, publishedOnly: true });
       return json(200, { items: rows });
     }
-    if (resource === "programs" || resource === "content") {
+    if (resource === "programs" || resource === "content" || resource === "campaigns") {
       if (id) throwError("Not found.", 404, "NOT_FOUND");
       return json(200, { items: [] });
+    }
+    if (resource === "expenses") {
+      return json(200, {
+        items: [],
+        summary: { totalExpensesPaise: 0, todayExpensesPaise: 0, monthExpensesPaise: 0, totalDonationsPaise: 0, balancePaise: 0, byCategory: [] },
+      });
     }
     if (resource === "id-cards") {
       if (id) {
@@ -164,6 +173,93 @@ export const handlePublic = withErrors(async (request, env, pathname) => {
       .where(and(...conditions))
       .orderBy(asc(websiteContent.section), asc(websiteContent.contentKey));
     return json(200, { items });
+  }
+
+  // GET /api/public/campaigns (published donation camps & campaigns)
+  if (resource === "campaigns") {
+    const items = await db(env)
+      .select({ campaign: campaigns, media: mediaAssets })
+      .from(campaigns)
+      .leftJoin(mediaAssets, eq(campaigns.coverMediaId, mediaAssets.id))
+      .where(eq(campaigns.status, "published"))
+      .orderBy(asc(campaigns.displayOrder), desc(campaigns.createdAt));
+
+    return json(200, {
+      items: items.map(({ campaign, media }) => ({
+        ...campaign,
+        coverImageUrl: campaign.coverImageUrl || media?.secureUrl || null,
+      })),
+    });
+  }
+
+  // GET /api/public/expenses (published expense ledger + live financial transparency totals)
+  if (resource === "expenses") {
+    const { page, pageSize } = parsePagination(query);
+    const categoryFilter = String(query.category || "").trim();
+    const today = new Date().toISOString().slice(0, 10);
+    const monthPrefix = `${today.slice(0, 7)}%`;
+
+    const conditions = [eq(expenses.status, "published")];
+    if (categoryFilter) conditions.push(eq(expenses.category, categoryFilter));
+    const whereClause = and(...conditions);
+
+    const [items, totalExpRow, todayExpRow, monthExpRow, totalDonRow, byCategory] = await Promise.all([
+      db(env)
+        .select()
+        .from(expenses)
+        .where(whereClause)
+        .orderBy(desc(expenses.expenseDate), desc(expenses.createdAt))
+        .limit(pageSize)
+        .offset((page - 1) * pageSize),
+      db(env)
+        .select({ amount: sql`coalesce(sum(${expenses.amountPaise}), 0)` })
+        .from(expenses)
+        .where(eq(expenses.status, "published")),
+      db(env)
+        .select({ amount: sql`coalesce(sum(${expenses.amountPaise}), 0)` })
+        .from(expenses)
+        .where(and(eq(expenses.status, "published"), eq(expenses.expenseDate, today))),
+      db(env)
+        .select({ amount: sql`coalesce(sum(${expenses.amountPaise}), 0)` })
+        .from(expenses)
+        .where(and(eq(expenses.status, "published"), sql`${expenses.expenseDate} ilike ${monthPrefix}`)),
+      db(env)
+        .select({ amount: sql`coalesce(sum(${donations.amountPaise}), 0)` })
+        .from(donations)
+        .where(eq(donations.status, "verified")),
+      db(env)
+        .select({
+          category: expenses.category,
+          totalPaise: sql`coalesce(sum(${expenses.amountPaise}), 0)`,
+          count: sql`count(*)`,
+        })
+        .from(expenses)
+        .where(eq(expenses.status, "published"))
+        .groupBy(expenses.category),
+    ]);
+
+    const totalExpensesPaise = Number(totalExpRow[0]?.amount || 0);
+    const totalDonationsPaise = Number(totalDonRow[0]?.amount || 0);
+
+    return json(200, {
+      items,
+      page,
+      pageSize,
+      summary: {
+        totalExpensesPaise,
+        todayExpensesPaise: Number(todayExpRow[0]?.amount || 0),
+        monthExpensesPaise: Number(monthExpRow[0]?.amount || 0),
+        totalDonationsPaise,
+        balancePaise: totalDonationsPaise - totalExpensesPaise,
+        byCategory: byCategory
+          .map((r) => ({
+            category: r.category,
+            totalPaise: Number(r.totalPaise || 0),
+            count: Number(r.count || 0),
+          }))
+          .sort((a, b) => b.totalPaise - a.totalPaise),
+      },
+    });
   }
 
   // GET /api/public/id-cards (published only) or GET /api/public/id-cards/:cardNumberOrId

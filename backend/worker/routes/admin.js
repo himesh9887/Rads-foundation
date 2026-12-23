@@ -54,6 +54,7 @@ import {
   enquiryNotes,
   donationNotes,
   events,
+  expenses,
   galleryItems,
   galleryCategories,
   idCards,
@@ -67,7 +68,7 @@ import { requireAdmin } from "../auth/session.js";
 import { logActivity } from "../utils/activity.js";
 import { json, methodNotAllowed, withErrors, throwError } from "../utils/response.js";
 import { bodyJson, getQuery, getPathSegments, parsePagination } from "../utils/request.js";
-import { appointmentUpdateSchema, donationSchema, idCardSchema, idCardUpdateSchema, parse } from "../utils/validation.js";
+import { appointmentUpdateSchema, donationSchema, expenseSchema, expenseUpdateSchema, idCardSchema, idCardUpdateSchema, parse } from "../utils/validation.js";
 
 const resources = {
   appointments,
@@ -75,6 +76,7 @@ const resources = {
   donors,
   donations,
   events,
+  expenses,
   programs,
   enquiries,
   gallery: galleryItems,
@@ -88,7 +90,8 @@ const resources = {
 };
 
 const writableFields = {
-  campaigns: ["title", "slug", "description", "targetPaise", "category", "coverMediaId", "startDate", "endDate", "status", "displayOrder"],
+  campaigns: ["title", "slug", "description", "purpose", "location", "targetPaise", "raisedPaise", "category", "coverMediaId", "coverImageUrl", "startDate", "endDate", "status", "displayOrder"],
+  expenses: ["title", "category", "amountPaise", "expenseDate", "paidTo", "paymentMode", "billNumber", "description", "receiptUrl", "status"],
   donors: ["fullName", "email", "mobile", "address", "city", "state", "pinCode", "consentAt"],
   events: ["title", "slug", "description", "eventAt", "location", "category", "mediaId", "status"],
   programs: ["title", "slug", "shortDescription", "description", "category", "mediaId", "status", "displayOrder"],
@@ -148,6 +151,46 @@ async function listResource(resource, query, envObj) {
   }
   const search = String(query.search || "").trim().replace(/[%_]/g, "");
   const status = String(query.status || "").trim();
+
+  if (resource === "expenses") {
+    const categoryFilter = String(query.category || "").trim();
+    const clauses = [];
+    if (status) clauses.push(eq(expenses.status, status));
+    if (categoryFilter) clauses.push(eq(expenses.category, categoryFilter));
+    if (search) {
+      clauses.push(
+        or(
+          ilike(expenses.title, `%${search}%`),
+          ilike(expenses.paidTo, `%${search}%`),
+          ilike(expenses.billNumber, `%${search}%`),
+          ilike(expenses.category, `%${search}%`)
+        )
+      );
+    }
+    const where = clauses.length ? and(...clauses) : undefined;
+    const today = new Date().toISOString().slice(0, 10);
+    const monthPrefix = `${today.slice(0, 7)}%`;
+    const [items, totalRow, sumAll, sumToday, sumMonth, byCategory] = await Promise.all([
+      db(envObj).select().from(expenses).where(where).orderBy(desc(expenses.expenseDate), desc(expenses.createdAt)).limit(pageSize).offset((page - 1) * pageSize),
+      db(envObj).select({ total: count() }).from(expenses).where(where),
+      db(envObj).select({ amount: sql`coalesce(sum(${expenses.amountPaise}), 0)` }).from(expenses),
+      db(envObj).select({ amount: sql`coalesce(sum(${expenses.amountPaise}), 0)` }).from(expenses).where(eq(expenses.expenseDate, today)),
+      db(envObj).select({ amount: sql`coalesce(sum(${expenses.amountPaise}), 0)` }).from(expenses).where(ilike(expenses.expenseDate, monthPrefix)),
+      db(envObj).select({ category: expenses.category, totalPaise: sql`coalesce(sum(${expenses.amountPaise}), 0)`, count: count() }).from(expenses).groupBy(expenses.category),
+    ]);
+    return {
+      items,
+      page,
+      pageSize,
+      total: Number(totalRow[0]?.total || 0),
+      summary: {
+        totalPaise: Number(sumAll[0]?.amount || 0),
+        todayPaise: Number(sumToday[0]?.amount || 0),
+        monthPaise: Number(sumMonth[0]?.amount || 0),
+        byCategory: byCategory.map((r) => ({ category: r.category, totalPaise: Number(r.totalPaise || 0), count: Number(r.count || 0) })),
+      },
+    };
+  }
 
   if (resource === "appointments") {
     const typeFilter = String(query.type || "").trim();
@@ -398,6 +441,19 @@ function defaultIdCardDates() {
 }
 
 async function createRecord(resource, body, admin, envObj) {
+  if (resource === "expenses") {
+    const value = parse(expenseSchema, body);
+    const [record] = await db(envObj).insert(expenses).values({
+      ...value,
+      paidTo: value.paidTo || null,
+      billNumber: value.billNumber || null,
+      description: value.description || null,
+      receiptUrl: value.receiptUrl || null,
+      createdBy: admin.id,
+    }).returning();
+    await logActivity(envObj, admin.id, "expenses.created", "expenses", record.id, { amountPaise: record.amountPaise });
+    return record;
+  }
   if (resource === "id-cards") {
     const value = parse(idCardSchema, body);
     const defaults = defaultIdCardDates();
@@ -490,6 +546,11 @@ async function createRecord(resource, body, admin, envObj) {
   if (resource === "events" && Object.hasOwn(value, "eventAt")) {
     value.eventAt = value.eventAt ? new Date(value.eventAt) : null;
   }
+  if (resource === "campaigns") {
+    if (Object.hasOwn(value, "startDate")) value.startDate = value.startDate ? new Date(value.startDate) : null;
+    if (Object.hasOwn(value, "endDate")) value.endDate = value.endDate ? new Date(value.endDate) : null;
+    if (Object.hasOwn(value, "raisedPaise")) value.raisedPaise = Math.max(0, Number(value.raisedPaise) || 0);
+  }
 
   const [record] = await db(envObj).insert(table).values(value).returning();
   await logActivity(envObj, admin.id, `${resource}.created`, resource, record.id);
@@ -497,6 +558,18 @@ async function createRecord(resource, body, admin, envObj) {
 }
 
 async function updateRecord(resource, id, body, admin, envObj) {
+  if (resource === "expenses") {
+    const value = parse(expenseUpdateSchema, body);
+    if (!Object.keys(value).length) throwError("No fields to update.", 400);
+    const update = { ...value, updatedAt: new Date() };
+    for (const k of ["paidTo", "billNumber", "description", "receiptUrl"]) {
+      if (Object.hasOwn(update, k) && update[k] === "") update[k] = null;
+    }
+    const [record] = await db(envObj).update(expenses).set(update).where(eq(expenses.id, id)).returning();
+    if (!record) throwError("Expense not found.", 404, "NOT_FOUND");
+    await logActivity(envObj, admin.id, "expenses.updated", "expenses", id);
+    return record;
+  }
   if (resource === "appointments") {
     const value = parse(appointmentUpdateSchema, body);
     if (!Object.keys(value).length) throwError("No fields to update.", 400);
@@ -548,6 +621,11 @@ async function updateRecord(resource, id, body, admin, envObj) {
   if (resource === "content") value.updatedBy = admin.id;
   if (resource === "events" && Object.hasOwn(value, "eventAt")) {
     value.eventAt = value.eventAt ? new Date(value.eventAt) : null;
+  }
+  if (resource === "campaigns") {
+    if (Object.hasOwn(value, "startDate")) value.startDate = value.startDate ? new Date(value.startDate) : null;
+    if (Object.hasOwn(value, "endDate")) value.endDate = value.endDate ? new Date(value.endDate) : null;
+    if (Object.hasOwn(value, "raisedPaise")) value.raisedPaise = Math.max(0, Number(value.raisedPaise) || 0);
   }
 
   const [record] = await db(envObj)

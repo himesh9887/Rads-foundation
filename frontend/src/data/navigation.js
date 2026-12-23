@@ -14,6 +14,7 @@ export const mainNavLinks = [
     ],
   },
   { label: "Impact", path: "/transparency" },
+  { label: "Camps", path: "/camps" },
   { label: "Gallery", path: "/gallery" },
   { label: "ID Cards", path: "/id-cards" },
   { label: "Appointments", path: "/appointments" },

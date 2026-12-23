@@ -9,9 +9,10 @@ const NAV_ITEMS = [
   { group: "Overview" },
   { to: "/admin/dashboard", label: "Dashboard", icon: LayoutDashboard },
   { to: "/admin/donations", label: "Donations", icon: WalletCards },
+  { to: "/admin/expenses", label: "Expenses Record", icon: ReceiptText },
   { to: "/admin/receipts", label: "Invoices & receipts", icon: ReceiptText },
   { to: "/admin/donors", label: "Donors", icon: Users },
-  { to: "/admin/campaigns", label: "Campaigns", icon: HandCoins },
+  { to: "/admin/campaigns", label: "Donation Camps", icon: HandCoins },
   { to: "/admin/reports", label: "Reports & analytics", icon: BarChart3 },
   { group: "Website management" },
   { to: "/admin/id-cards", label: "ID Cards", icon: IdCard },
@@ -30,6 +31,7 @@ const NAV_ITEMS = [
 const TITLES = {
   "/admin/dashboard": "Dashboard",
   "/admin/donations": "Donations",
+  "/admin/expenses": "Expenses Record",
   "/admin/receipts": "Invoices & receipts",
   "/admin/donors": "Donors",
   "/admin/gallery": "Gallery",
@@ -37,7 +39,7 @@ const TITLES = {
   "/admin/appointments": "Appointments & Letters",
   "/admin/content": "Content management",
   "/admin/profile": "My profile",
-  "/admin/campaigns": "Campaigns", "/admin/events": "Events", "/admin/programs": "Programs", "/admin/enquiries": "Contact enquiries", "/admin/reports": "Reports & analytics", "/admin/settings": "Settings", "/admin/activity-logs": "Activity logs",
+  "/admin/campaigns": "Donation Camps", "/admin/events": "Events", "/admin/programs": "Programs", "/admin/enquiries": "Contact enquiries", "/admin/reports": "Reports & analytics", "/admin/settings": "Settings", "/admin/activity-logs": "Activity logs",
 };
 
 function SideNav({ onNavigate }) {

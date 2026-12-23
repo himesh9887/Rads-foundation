@@ -140,6 +140,32 @@ export const appointmentUpdateSchema = z.object({
   preferredTime: z.string().trim().max(40).optional().nullable(),
 });
 
+export const expenseSchema = z.object({
+  title: z.string().trim().min(2, "Expense title is required.").max(200),
+  category: z.string().trim().min(2).max(100).optional().default("General"),
+  amountPaise: z.number().int().positive("Amount must be greater than zero.").max(500_000_000),
+  expenseDate: z.string().trim().regex(/^\d{4}-\d{2}-\d{2}$/, "Use a valid date (YYYY-MM-DD)."),
+  paidTo: z.string().trim().max(160).optional().nullable(),
+  paymentMode: z.enum(["cash", "upi", "bank_transfer", "cheque", "other"]).optional().default("cash"),
+  billNumber: z.string().trim().max(80).optional().nullable(),
+  description: z.string().trim().max(2000).optional().nullable(),
+  receiptUrl: safePhotoUrl.optional().nullable(),
+  status: z.enum(["draft", "published", "archived"]).optional().default("published"),
+});
+
+export const expenseUpdateSchema = z.object({
+  title: z.string().trim().min(2).max(200).optional(),
+  category: z.string().trim().min(2).max(100).optional(),
+  amountPaise: z.number().int().positive().max(500_000_000).optional(),
+  expenseDate: z.string().trim().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
+  paidTo: z.string().trim().max(160).optional().nullable(),
+  paymentMode: z.enum(["cash", "upi", "bank_transfer", "cheque", "other"]).optional(),
+  billNumber: z.string().trim().max(80).optional().nullable(),
+  description: z.string().trim().max(2000).optional().nullable(),
+  receiptUrl: safePhotoUrl.optional().nullable(),
+  status: z.enum(["draft", "published", "archived"]).optional(),
+});
+
 export function parse(schema, body) {
   const result = schema.safeParse(body);
   if (!result.success) {

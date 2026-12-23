@@ -297,6 +297,13 @@ async function ensureReceiptsSchema() {
     await sql`CREATE TABLE IF NOT EXISTS "appointments" ("id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL, "reference_number" varchar(40) NOT NULL, "request_type" varchar(24) DEFAULT 'appointment' NOT NULL, "purpose" varchar(120) DEFAULT 'General Meeting' NOT NULL, "full_name" varchar(160) NOT NULL, "phone" varchar(30) NOT NULL, "email" varchar(254), "address" text, "preferred_date" varchar(20), "preferred_time" varchar(40), "subject" varchar(200) NOT NULL, "message" text NOT NULL, "status" varchar(24) DEFAULT 'pending' NOT NULL, "admin_notes" text, "created_at" timestamp with time zone DEFAULT now() NOT NULL, "updated_at" timestamp with time zone DEFAULT now() NOT NULL)`;
     await sql`CREATE UNIQUE INDEX IF NOT EXISTS "appointments_reference_number_unique" ON "appointments" USING btree ("reference_number")`;
     await sql`CREATE INDEX IF NOT EXISTS "appointments_status_created_idx" ON "appointments" USING btree ("status", "created_at")`;
+    await sql`ALTER TABLE "campaigns" ADD COLUMN IF NOT EXISTS "purpose" varchar(200)`;
+    await sql`ALTER TABLE "campaigns" ADD COLUMN IF NOT EXISTS "location" varchar(200)`;
+    await sql`ALTER TABLE "campaigns" ADD COLUMN IF NOT EXISTS "raised_paise" integer DEFAULT 0 NOT NULL`;
+    await sql`ALTER TABLE "campaigns" ADD COLUMN IF NOT EXISTS "cover_image_url" text`;
+    await sql`CREATE TABLE IF NOT EXISTS "expenses" ("id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL, "title" varchar(200) NOT NULL, "category" varchar(100) DEFAULT 'General' NOT NULL, "amount_paise" integer NOT NULL, "expense_date" varchar(20) NOT NULL, "paid_to" varchar(160), "payment_mode" varchar(40) DEFAULT 'cash' NOT NULL, "bill_number" varchar(80), "description" text, "receipt_url" text, "status" "publication_status" DEFAULT 'published' NOT NULL, "created_by" uuid REFERENCES "admin_users"("id") ON DELETE set null, "created_at" timestamp with time zone DEFAULT now() NOT NULL, "updated_at" timestamp with time zone DEFAULT now() NOT NULL)`;
+    await sql`CREATE INDEX IF NOT EXISTS "expenses_status_date_idx" ON "expenses" USING btree ("status", "expense_date")`;
+    await sql`CREATE INDEX IF NOT EXISTS "expenses_category_idx" ON "expenses" USING btree ("category")`;
   } catch (error) {
     console.warn("[render-server] Receipt schema check skipped:", error?.message || error);
   }
