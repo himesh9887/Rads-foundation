@@ -26,7 +26,11 @@ export function AdminAuthProvider({ children }) {
     setAdmin(result.admin);
     setStatus("authenticated");
   }, []);
-  const clear = useCallback(() => { setAdmin(null); setStatus("anonymous"); }, []);
+  const clear = useCallback(() => {
+    adminApi.clearCsrf();
+    setAdmin(null);
+    setStatus("anonymous");
+  }, []);
   const value = useMemo(() => ({ status, admin, refresh, markAuthenticated, clear }), [status, admin, refresh, markAuthenticated, clear]);
   return <AdminAuthContext.Provider value={value}>{children}</AdminAuthContext.Provider>;
 }

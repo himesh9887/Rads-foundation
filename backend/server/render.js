@@ -196,6 +196,7 @@ function buildWorkerEnv() {
   return {
     ...process.env,
     ENVIRONMENT: process.env.ENVIRONMENT || "production",
+    LOCAL_ADMIN_BYPASS: "false",
     MAX_IMAGE_SIZE_MB: process.env.MAX_IMAGE_SIZE_MB || "10",
     MAX_VIDEO_SIZE_MB: process.env.MAX_VIDEO_SIZE_MB || "25",
     ASSETS: createAssetsBinding(DIST_DIR),

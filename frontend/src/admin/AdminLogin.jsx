@@ -22,8 +22,10 @@ export default function AdminLogin() {
   const destination = safeDestination(location.state?.from);
 
   useEffect(() => {
-    if (status === "unknown") refresh().catch(() => {});
-  }, [status, refresh]);
+    if (status === "unknown" && location.state?.reason !== "logout") {
+      refresh().catch(() => {});
+    }
+  }, [status, location.state?.reason, refresh]);
 
   if (status === "authenticated") {
     return <Navigate to={destination} replace />;

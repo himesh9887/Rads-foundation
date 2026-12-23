@@ -9,6 +9,7 @@ async function request(path, options = {}) {
 }
 
 export const adminApi = {
+  clearCsrf: () => { csrfToken = null; },
   login: (loginId, password) => request("/api/auth/login", { method: "POST", body: JSON.stringify({ loginId, password }) }),
   me: () => request("/api/auth/me"),
   logout: () => request("/api/auth/logout", { method: "POST", body: "{}" }),

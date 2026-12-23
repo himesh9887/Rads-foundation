@@ -12,11 +12,14 @@ import {
   clearSessionCookie,
   createSession,
   isLocalAdminBypass,
+  originAllowed,
+  parseCookies,
   passwordHash,
   passwordMatches,
   recordLoginAttempt,
   requireAdmin,
   revokeSession,
+  SESSION_COOKIE,
   SESSION_MAX_AGE,
 } from "../auth/session.js";
 import {
@@ -78,11 +81,13 @@ async function handleLocalAuth(request, env, sub) {
 
   if (sub === "logout") {
     if (request.method !== "POST") return methodNotAllowed(["POST"]);
-    if (isLocalAdminBypass(env)) {
-      return new Response(null, { status: 204, headers: { "Cache-Control": "no-store" } });
+    if (!originAllowed(request, env)) {
+      throwError("The request could not be verified.", 403, "CSRF_REJECTED");
     }
-    const { token } = await requireAdmin(request, env, { csrf: true });
-    await revokeLocalSession(env, token);
+    const token = parseCookies(request)[SESSION_COOKIE];
+    if (token) {
+      await revokeLocalSession(env, token).catch(() => {});
+    }
     return new Response(null, {
       status: 204,
       headers: { "Set-Cookie": clearSessionCookie(false), "Cache-Control": "no-store" },
@@ -149,14 +154,23 @@ export const handleAuth = withErrors(async (request, env, pathname) => {
   }
 
   // POST /api/auth/logout
+  // Always revoke any existing session cookie and clear it from the browser
+  // (never silently leave the cookie active when a CSRF token is stale).
   if (sub === "logout") {
     if (request.method !== "POST") return methodNotAllowed(["POST"]);
-    if (isLocalAdminBypass(env)) {
-      return new Response(null, { status: 204, headers: { "Cache-Control": "no-store" } });
+    if (!originAllowed(request, env)) {
+      throwError("The request could not be verified.", 403, "CSRF_REJECTED");
     }
-    const { admin, token } = await requireAdmin(request, env, { csrf: true });
-    await revokeSession(env, token);
-    await logActivity(env, admin.id, "admin.logout", "admin_users", admin.id);
+    const token = parseCookies(request)[SESSION_COOKIE];
+    if (token) {
+      try {
+        const { admin } = await requireAdmin(request, env);
+        await revokeSession(env, token);
+        await logActivity(env, admin.id, "admin.logout", "admin_users", admin.id);
+      } catch {
+        await revokeSession(env, token).catch(() => {});
+      }
+    }
     return new Response(null, {
       status: 204,
       headers: { "Set-Cookie": clearSessionCookie(isProduction), "Cache-Control": "no-store" },
