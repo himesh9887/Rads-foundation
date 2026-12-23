@@ -114,7 +114,11 @@ export async function createLocalIdCard(env, adminId, body) {
     fullName: String(body.fullName || "").trim(),
     phone: String(body.phone || "").trim(),
     address: String(body.address || "").trim(),
+    memberType: String(body.memberType || "Volunteer").trim() || "Volunteer",
     designation: String(body.designation || "Member").trim() || "Member",
+    experienceYears: body.experienceYears ? String(body.experienceYears).trim() : null,
+    workDetails: body.workDetails ? String(body.workDetails).trim() : null,
+    joiningDate: body.joiningDate ? String(body.joiningDate).trim() : null,
     bloodGroup: body.bloodGroup ? String(body.bloodGroup).trim() : null,
     mediaId: body.mediaId || null,
     photoUrl: body.photoUrl ? String(body.photoUrl).trim() : null,
@@ -137,7 +141,7 @@ export async function updateLocalIdCard(env, id, body) {
   if (index === -1) throwError("ID card not found.", 404, "NOT_FOUND");
 
   const next = { ...cardsList[index] };
-  for (const key of ["fullName", "phone", "address", "designation", "bloodGroup", "photoUrl", "issueDate", "validUntil"]) {
+  for (const key of ["fullName", "phone", "address", "memberType", "designation", "experienceYears", "workDetails", "joiningDate", "bloodGroup", "photoUrl", "issueDate", "validUntil"]) {
     if (Object.hasOwn(body, key)) {
       next[key] = body[key] === null ? null : String(body[key]).trim();
     }

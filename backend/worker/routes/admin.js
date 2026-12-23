@@ -46,6 +46,7 @@ async function sha1hex(message) {
 import {
   activityLogs,
   adminUsers,
+  appointments,
   campaigns,
   donors,
   donations,
@@ -66,9 +67,10 @@ import { requireAdmin } from "../auth/session.js";
 import { logActivity } from "../utils/activity.js";
 import { json, methodNotAllowed, withErrors, throwError } from "../utils/response.js";
 import { bodyJson, getQuery, getPathSegments, parsePagination } from "../utils/request.js";
-import { donationSchema, idCardSchema, idCardUpdateSchema, parse } from "../utils/validation.js";
+import { appointmentUpdateSchema, donationSchema, idCardSchema, idCardUpdateSchema, parse } from "../utils/validation.js";
 
 const resources = {
+  appointments,
   campaigns,
   donors,
   donations,
@@ -95,7 +97,8 @@ const writableFields = {
   "donation-notes": ["note"],
   gallery: ["mediaId", "categoryId", "title", "shortDescription", "fullDescription", "altText", "activityDate", "location", "tags", "placements", "featured", "status", "displayOrder"],
   "gallery-categories": ["name", "slug"],
-  "id-cards": ["fullName", "phone", "address", "designation", "bloodGroup", "mediaId", "photoUrl", "issueDate", "validUntil", "status"],
+  appointments: ["status", "adminNotes", "preferredDate", "preferredTime"],
+  "id-cards": ["fullName", "phone", "address", "memberType", "designation", "experienceYears", "workDetails", "joiningDate", "bloodGroup", "mediaId", "photoUrl", "issueDate", "validUntil", "status"],
   content: ["section", "contentKey", "value", "status"],
   media: ["type", "cloudinaryPublicId", "secureUrl", "thumbnailUrl", "bytes", "mimeType", "durationSeconds"],
   donations: ["donorId", "campaignId", "paymentMethod", "paymentReference", "upiTransactionReference", "adminNotes"],
@@ -145,6 +148,37 @@ async function listResource(resource, query, envObj) {
   }
   const search = String(query.search || "").trim().replace(/[%_]/g, "");
   const status = String(query.status || "").trim();
+
+  if (resource === "appointments") {
+    const typeFilter = String(query.type || "").trim();
+    const clauses = [];
+    if (status) clauses.push(eq(appointments.status, status));
+    if (typeFilter === "appointment" || typeFilter === "letter") {
+      clauses.push(eq(appointments.requestType, typeFilter));
+    }
+    if (search) {
+      clauses.push(
+        or(
+          ilike(appointments.fullName, `%${search}%`),
+          ilike(appointments.referenceNumber, `%${search}%`),
+          ilike(appointments.phone, `%${search}%`),
+          ilike(appointments.subject, `%${search}%`)
+        )
+      );
+    }
+    const where = clauses.length ? and(...clauses) : undefined;
+    const [items, totalRow] = await Promise.all([
+      db(envObj)
+        .select()
+        .from(appointments)
+        .where(where)
+        .orderBy(desc(appointments.createdAt))
+        .limit(pageSize)
+        .offset((page - 1) * pageSize),
+      db(envObj).select({ total: count() }).from(appointments).where(where),
+    ]);
+    return { items, page, pageSize, total: Number(totalRow[0]?.total || 0) };
+  }
 
   if (resource === "id-cards") {
     const where = search
@@ -373,7 +407,11 @@ async function createRecord(resource, body, admin, envObj) {
       fullName: value.fullName,
       phone: value.phone,
       address: value.address,
+      memberType: value.memberType || "Volunteer",
       designation: value.designation || "Member",
+      experienceYears: value.experienceYears || null,
+      workDetails: value.workDetails || null,
+      joiningDate: value.joiningDate || null,
       bloodGroup: value.bloodGroup || null,
       mediaId: value.mediaId || null,
       photoUrl: value.photoUrl || null,
@@ -459,12 +497,25 @@ async function createRecord(resource, body, admin, envObj) {
 }
 
 async function updateRecord(resource, id, body, admin, envObj) {
+  if (resource === "appointments") {
+    const value = parse(appointmentUpdateSchema, body);
+    if (!Object.keys(value).length) throwError("No fields to update.", 400);
+    const update = { ...value, updatedAt: new Date() };
+    if (Object.hasOwn(update, "adminNotes") && update.adminNotes === "") update.adminNotes = null;
+    const [record] = await db(envObj).update(appointments).set(update).where(eq(appointments.id, id)).returning();
+    if (!record) throwError("Appointment or letter not found.", 404, "NOT_FOUND");
+    await logActivity(envObj, admin.id, `appointments.${record.status}`, "appointments", id);
+    return record;
+  }
   if (resource === "id-cards") {
     const value = parse(idCardUpdateSchema, body);
     if (!Object.keys(value).length) throwError("No fields to update.", 400);
     const update = { ...value, updatedAt: new Date() };
     if (Object.hasOwn(update, "photoUrl") && update.photoUrl === "") update.photoUrl = null;
     if (Object.hasOwn(update, "bloodGroup") && update.bloodGroup === "") update.bloodGroup = null;
+    if (Object.hasOwn(update, "experienceYears") && update.experienceYears === "") update.experienceYears = null;
+    if (Object.hasOwn(update, "workDetails") && update.workDetails === "") update.workDetails = null;
+    if (Object.hasOwn(update, "joiningDate") && update.joiningDate === "") update.joiningDate = null;
     const [record] = await db(envObj).update(idCards).set(update).where(eq(idCards.id, id)).returning();
     if (!record) throwError("ID card not found.", 404, "NOT_FOUND");
     await logActivity(envObj, admin.id, `id_cards.${record.status === "published" ? "published" : "updated"}`, "id_cards", id);

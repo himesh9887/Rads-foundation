@@ -138,7 +138,11 @@ export async function downloadIdCardPng(card, side = "front") {
   const fullName = String(card.fullName || "Member Name").trim();
   const phone = String(card.phone || "").trim() || "+91 XXXXX XXXXX";
   const address = String(card.address || "").trim() || "—";
-  const designation = String(card.designation || "Member").trim().toUpperCase();
+  const memberType = String(card.memberType || "Volunteer").trim().toUpperCase();
+  const designation = String(card.designation || "Member").trim();
+  const experienceYears = String(card.experienceYears || "").trim();
+  const workDetails = String(card.workDetails || "").trim();
+  const joiningDate = String(card.joiningDate || "").trim();
   const bloodGroup = String(card.bloodGroup || "").trim();
   const cardNumber = String(card.cardNumber || `RADS-${new Date().getFullYear()}-0001`).trim();
   const issueDate = card.issueDate || new Date().toISOString().slice(0, 10);
@@ -203,32 +207,64 @@ export async function downloadIdCardPng(card, side = "front") {
     ctx.font = "800 34px monospace";
     ctx.fillText(FOUNDATION.registrationNo, W / 2, 586);
 
+    // Role & Work summary on back
+    let yCursor = 668;
+    if (workDetails || experienceYears || joiningDate) {
+      roundRect(ctx, 90, yCursor, W - 180, 174, 24);
+      ctx.fillStyle = "#ECFDF5";
+      ctx.fill();
+      ctx.strokeStyle = "#A7F3D0";
+      ctx.lineWidth = 2.5;
+      ctx.stroke();
+
+      ctx.textAlign = "left";
+      ctx.fillStyle = "#047857";
+      ctx.font = "800 22px Inter, sans-serif";
+      ctx.fillText("MEMBER ROLE & WORK", 122, yCursor + 40);
+
+      ctx.fillStyle = "#0B2545";
+      ctx.font = "800 28px Inter, sans-serif";
+      const roleHeader = `${memberType}  •  ${designation}${experienceYears ? `  •  ${experienceYears}` : ""}`;
+      ctx.fillText(roleHeader, 122, yCursor + 82);
+
+      if (workDetails) {
+        ctx.fillStyle = "#1E293B";
+        ctx.font = "600 24px 'Noto Sans Devanagari', Inter, sans-serif";
+        const wl = wrapText(ctx, workDetails, W - 244, 2);
+        let wy = yCursor + 120;
+        for (const ln of wl) {
+          ctx.fillText(ln, 122, wy);
+          wy += 32;
+        }
+      }
+      yCursor += 206;
+    }
+
     // Terms
     ctx.textAlign = "left";
     ctx.fillStyle = "#64748B";
     ctx.font = "800 26px Inter, sans-serif";
-    ctx.fillText("TERMS & VERIFICATION", 96, 686);
+    ctx.fillText("TERMS & VERIFICATION", 96, yCursor + 24);
 
     const bullets = [
-      "This card is the official property of Rural Area Development Society (RADS).",
-      "Non-transferable and valid only during active membership or volunteering period.",
+      "Official property of Rural Area Development Society (RADS).",
+      "Non-transferable and valid only during active membership / volunteering period.",
       "If found, please return to the registered office or contact the helpline below.",
     ];
-    ctx.font = "600 28px Inter, sans-serif";
-    ctx.fillStyle = "#1E293B";
-    let by = 738;
+    ctx.font = "600 26px Inter, sans-serif";
+    let by = yCursor + 72;
     for (const b of bullets) {
       ctx.fillStyle = "#F48220";
       ctx.beginPath();
       ctx.arc(106, by - 9, 8, 0, Math.PI * 2);
       ctx.fill();
       ctx.fillStyle = "#1E293B";
-      const lines = wrapText(ctx, b, W - 230, 3);
+      const lines = wrapText(ctx, b, W - 230, 2);
       for (const ln of lines) {
         ctx.fillText(ln, 130, by);
-        by += 38;
+        by += 35;
       }
-      by += 18;
+      by += 14;
     }
 
     // Dates box
@@ -390,10 +426,11 @@ export async function downloadIdCardPng(card, side = "front") {
     }
     ctx.restore();
 
-    // Designation Pill
-    ctx.font = "800 26px Inter, sans-serif";
-    const desW = ctx.measureText(designation).width + 76;
-    roundRect(ctx, W / 2 - desW / 2, 728, desW, 54, 27);
+    // Member Type Pill + Experience Pill
+    const badgeLabel = experienceYears ? `${memberType}  •  ${experienceYears.toUpperCase()}` : memberType;
+    ctx.font = "800 24px Inter, sans-serif";
+    const desW = ctx.measureText(badgeLabel).width + 72;
+    roundRect(ctx, W / 2 - desW / 2, 722, desW, 50, 25);
     ctx.fillStyle = "#ECFDF5";
     ctx.fill();
     ctx.strokeStyle = "#A7F3D0";
@@ -401,18 +438,23 @@ export async function downloadIdCardPng(card, side = "front") {
     ctx.stroke();
     ctx.textAlign = "center";
     ctx.fillStyle = "#047857";
-    ctx.fillText(designation, W / 2, 764);
+    ctx.fillText(badgeLabel, W / 2, 755);
 
     // Full Name
     ctx.fillStyle = "#0B2545";
-    const nameSize = fullName.length > 22 ? 48 : fullName.length > 16 ? 56 : 64;
+    const nameSize = fullName.length > 22 ? 46 : fullName.length > 16 ? 54 : 62;
     ctx.font = `800 ${nameSize}px 'Plus Jakarta Sans', 'Noto Sans Devanagari', Inter, sans-serif`;
-    const nameLines = wrapText(ctx, fullName, W - 140, 2);
-    let ny = 852;
+    const nameLines = wrapText(ctx, fullName, W - 140, 1);
+    let ny = 838;
     for (const ln of nameLines) {
       ctx.fillText(ln, W / 2, ny);
-      ny += nameSize + 10;
+      ny += nameSize + 4;
     }
+    // Position / Designation subtitle
+    ctx.fillStyle = "#EA580C";
+    ctx.font = "800 28px Inter, sans-serif";
+    ctx.fillText(designation, W / 2, ny - 14);
+    ny += 18;
 
     // Details card box
     const boxTop = Math.max(914, ny + 10);

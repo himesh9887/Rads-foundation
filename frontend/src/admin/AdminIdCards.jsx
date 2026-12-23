@@ -30,7 +30,19 @@ function getDefaultDates() {
   return { issueDate, validUntil: next.toISOString().slice(0, 10) };
 }
 
+const MEMBER_TYPES = [
+  "Volunteer",
+  "Member",
+  "Coordinator",
+  "User",
+  "Intern",
+  "Trustee",
+  "Donor",
+  "Other",
+];
+
 const DESIGNATIONS = [
+  "Field Volunteer",
   "Member",
   "Volunteer",
   "Coordinator",
@@ -50,7 +62,11 @@ function createEmptyForm() {
     fullName: "",
     phone: "",
     address: "",
+    memberType: "Volunteer",
     designation: "Member",
+    experienceYears: "",
+    workDetails: "",
+    joiningDate: "",
     bloodGroup: "",
     mediaId: null,
     photoUrl: "",
@@ -203,7 +219,11 @@ export default function AdminIdCards() {
         fullName: form.fullName.trim(),
         phone: form.phone.trim(),
         address: form.address.trim(),
+        memberType: form.memberType || "Volunteer",
         designation: form.designation.trim() || "Member",
+        experienceYears: form.experienceYears.trim() || null,
+        workDetails: form.workDetails.trim() || null,
+        joiningDate: form.joiningDate || null,
         bloodGroup: form.bloodGroup || null,
         mediaId: form.mediaId || null,
         photoUrl: form.photoUrl || null,
@@ -258,7 +278,11 @@ export default function AdminIdCards() {
       fullName: card.fullName || "",
       phone: card.phone || "",
       address: card.address || "",
+      memberType: card.memberType || "Volunteer",
       designation: card.designation || "Member",
+      experienceYears: card.experienceYears || "",
+      workDetails: card.workDetails || "",
+      joiningDate: card.joiningDate || "",
       bloodGroup: card.bloodGroup || "",
       mediaId: card.mediaId || null,
       photoUrl: card.photoUrl || card.media?.secureUrl || "",
@@ -455,10 +479,25 @@ export default function AdminIdCards() {
             </label>
 
             <label className="text-sm font-bold text-navy-700">
-              Role / Designation
+              Member Type *
+              <select
+                value={form.memberType}
+                onChange={setField("memberType")}
+                className="mt-1.5 min-h-11 w-full rounded-xl border border-navy-200 bg-white px-3.5 text-sm outline-none focus:border-orange-500"
+              >
+                {MEMBER_TYPES.map((type) => (
+                  <option key={type} value={type}>
+                    {type}
+                  </option>
+                ))}
+              </select>
+            </label>
+
+            <label className="text-sm font-bold text-navy-700">
+              Position / Designation
               <input
                 list="rads-designations"
-                placeholder="Member / Volunteer"
+                placeholder="e.g. District Coordinator"
                 value={form.designation}
                 onChange={setField("designation")}
                 className="mt-1.5 min-h-11 w-full rounded-xl border border-navy-200 bg-white px-3.5 text-sm outline-none focus:border-orange-500"
@@ -468,6 +507,37 @@ export default function AdminIdCards() {
                   <option key={role} value={role} />
                 ))}
               </datalist>
+            </label>
+
+            <label className="text-sm font-bold text-navy-700">
+              Years of Experience
+              <input
+                placeholder="e.g. 3 Years / Since 2022"
+                value={form.experienceYears}
+                onChange={setField("experienceYears")}
+                className="mt-1.5 min-h-11 w-full rounded-xl border border-navy-200 bg-white px-3.5 text-sm outline-none focus:border-orange-500"
+              />
+            </label>
+
+            <label className="text-sm font-bold text-navy-700">
+              Joining Date (optional)
+              <input
+                type="date"
+                value={form.joiningDate}
+                onChange={setField("joiningDate")}
+                className="mt-1.5 min-h-11 w-full rounded-xl border border-navy-200 bg-white px-3.5 text-sm outline-none focus:border-orange-500"
+              />
+            </label>
+
+            <label className="text-sm font-bold text-navy-700 sm:col-span-2">
+              What Work They Do / Responsibility
+              <textarea
+                rows={2}
+                placeholder="e.g. Blood donation camps, rural education support, food relief coordination"
+                value={form.workDetails}
+                onChange={setField("workDetails")}
+                className="mt-1.5 w-full rounded-xl border border-navy-200 bg-white px-3.5 py-2.5 text-sm outline-none focus:border-orange-500"
+              />
             </label>
 
             <label className="text-sm font-bold text-navy-700">
@@ -658,7 +728,10 @@ export default function AdminIdCards() {
                         </div>
                         <div>
                           <p className="font-bold text-navy-900">{card.fullName}</p>
-                          <p className="text-xs text-navy-500">{card.designation || "Member"}</p>
+                          <p className="text-xs text-navy-500">
+                            <span className="font-semibold text-emerald-700">{card.memberType || "Volunteer"}</span> · {card.designation || "Member"}
+                            {card.experienceYears ? ` · ${card.experienceYears}` : ""}
+                          </p>
                         </div>
                       </div>
                     </td>
@@ -685,24 +758,7 @@ export default function AdminIdCards() {
                         </button>
                         <button
                           type="button"
-                          onClick={() => {
-                            setPreviewCard(card);
-                            setEditingId(card.id);
-                            setForm({
-                              fullName: card.fullName || "",
-                              phone: card.phone || "",
-                              address: card.address || "",
-                              designation: card.designation || "Member",
-                              bloodGroup: card.bloodGroup || "",
-                              mediaId: card.mediaId || null,
-                              photoUrl: card.photoUrl || card.media?.secureUrl || "",
-                              issueDate: card.issueDate || getDefaultDates().issueDate,
-                              validUntil: card.validUntil || "",
-                              status: card.status || "draft",
-                            });
-                            setSide("front");
-                            window.scrollTo({ top: 0, behavior: "smooth" });
-                          }}
+                          onClick={() => handleEdit(card)}
                           title="Preview"
                           className="rounded-lg p-2 text-navy-600 hover:bg-navy-50"
                         >

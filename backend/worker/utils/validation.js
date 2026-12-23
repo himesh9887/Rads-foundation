@@ -85,7 +85,11 @@ export const idCardSchema = z.object({
     .max(30, "Contact number is too long.")
     .regex(/^[0-9+\-\s()]{7,30}$/, "Contact number contains invalid characters."),
   address: z.string().trim().min(5, "Address is required.").max(1000),
+  memberType: z.enum(["Volunteer", "Member", "Coordinator", "User", "Intern", "Trustee", "Donor", "Other"]).optional().default("Volunteer"),
   designation: z.string().trim().min(1).max(120).optional().default("Member"),
+  experienceYears: z.string().trim().max(40).optional().nullable(),
+  workDetails: z.string().trim().max(1000).optional().nullable(),
+  joiningDate: z.string().trim().regex(/^\d{4}-\d{2}-\d{2}$/).optional().nullable().or(z.literal("")),
   bloodGroup: z.string().trim().max(16).optional().nullable(),
   mediaId: z.string().uuid().optional().nullable(),
   photoUrl: safePhotoUrl.optional().nullable(),
@@ -98,13 +102,42 @@ export const idCardUpdateSchema = z.object({
   fullName: z.string().trim().min(2).max(160).optional(),
   phone: z.string().trim().min(7).max(30).regex(/^[0-9+\-\s()]{7,30}$/).optional(),
   address: z.string().trim().min(5).max(1000).optional(),
+  memberType: z.enum(["Volunteer", "Member", "Coordinator", "User", "Intern", "Trustee", "Donor", "Other"]).optional(),
   designation: z.string().trim().min(1).max(120).optional(),
+  experienceYears: z.string().trim().max(40).optional().nullable(),
+  workDetails: z.string().trim().max(1000).optional().nullable(),
+  joiningDate: z.string().trim().regex(/^\d{4}-\d{2}-\d{2}$/).optional().nullable().or(z.literal("")),
   bloodGroup: z.string().trim().max(16).optional().nullable(),
   mediaId: z.string().uuid().optional().nullable(),
   photoUrl: safePhotoUrl.optional().nullable(),
   issueDate: z.string().trim().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
   validUntil: z.string().trim().regex(/^\d{4}-\d{2}-\d{2}$/).optional().nullable(),
   status: z.enum(["draft", "published", "archived"]).optional(),
+});
+
+export const appointmentSchema = z.object({
+  requestType: z.enum(["appointment", "letter"]).optional().default("appointment"),
+  purpose: z.string().trim().min(2).max(120).optional().default("General Meeting"),
+  fullName: z.string().trim().min(2, "Full name is required.").max(160),
+  phone: z
+    .string()
+    .trim()
+    .min(7, "Please enter a valid mobile number.")
+    .max(30)
+    .regex(/^[0-9+\-\s()]{7,30}$/, "Mobile number contains invalid characters."),
+  email: z.string().trim().email("Please enter a valid email address.").max(254).optional().or(z.literal("")).nullable(),
+  address: z.string().trim().max(1000).optional().nullable(),
+  preferredDate: z.string().trim().regex(/^\d{4}-\d{2}-\d{2}$/).optional().or(z.literal("")).nullable(),
+  preferredTime: z.string().trim().max(40).optional().nullable(),
+  subject: z.string().trim().min(3, "Subject is required.").max(200),
+  message: z.string().trim().min(10, "Please write at least 10 characters in your message / letter.").max(5000),
+});
+
+export const appointmentUpdateSchema = z.object({
+  status: z.enum(["pending", "confirmed", "completed", "cancelled"]).optional(),
+  adminNotes: z.string().trim().max(2000).optional().nullable(),
+  preferredDate: z.string().trim().regex(/^\d{4}-\d{2}-\d{2}$/).optional().or(z.literal("")).nullable(),
+  preferredTime: z.string().trim().max(40).optional().nullable(),
 });
 
 export function parse(schema, body) {

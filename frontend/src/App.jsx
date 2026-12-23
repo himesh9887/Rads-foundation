@@ -44,7 +44,9 @@ const AdminDonorDetails = lazy(() => import("./admin/AdminDonorDetails"));
 const AdminNotFound = lazy(() => import("./admin/AdminNotFound"));
 const AdminReceipts = lazy(() => import("./admin/AdminReceipts"));
 const AdminIdCards = lazy(() => import("./admin/AdminIdCards"));
+const AdminAppointments = lazy(() => import("./admin/AdminAppointments"));
 const IdCards = lazy(() => import("./pages/IdCards"));
+const Appointments = lazy(() => import("./pages/Appointments"));
 
 export default function App() {
   return (
@@ -63,6 +65,7 @@ export default function App() {
           <Route path="campaigns" element={<AdminCampaigns />} />
           <Route path="gallery" element={<AdminGallery />} />
           <Route path="id-cards" element={<AdminIdCards />} />
+          <Route path="appointments" element={<AdminAppointments />} />
           <Route path="content" element={<AdminContent />} />
           <Route path="events" element={<AdminEvents />} />
           <Route path="programs" element={<AdminPrograms />} />
@@ -86,6 +89,7 @@ export default function App() {
           <Route path="/rural-development" element={<RuralDevelopment />} />
           <Route path="/gallery" element={<Gallery />} />
           <Route path="/id-cards" element={<IdCards />} />
+          <Route path="/appointments" element={<Appointments />} />
           <Route path="/events" element={<Events />} />
           <Route path="/events/:slug" element={<EventDetails />} />
           <Route path="/team" element={<OurTeam />} />

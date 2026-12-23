@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { useSearchParams, Link } from "react-router-dom";
-import { BadgeCheck, Download, Eye, IdCard, Printer, Search, ShieldCheck, X } from "lucide-react";
+import { BadgeCheck, Briefcase, Clock, Download, Eye, IdCard, Printer, Search, ShieldCheck, X } from "lucide-react";
 import SEO from "../components/common/SEO";
 import PageHero from "../components/ui/PageHero";
 import Container from "../components/ui/Container";
@@ -14,6 +14,7 @@ export default function IdCards() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [query, setQuery] = useState(searchParams.get("card") || "");
+  const [typeFilter, setTypeFilter] = useState("All");
   const [selected, setSelected] = useState(null);
   const [modalSide, setModalSide] = useState("front");
   const [downloading, setDownloading] = useState(false);
@@ -68,6 +69,11 @@ export default function IdCards() {
     }
   }
 
+  const memberTypes = ["All", "Volunteer", "Member", "Coordinator", "User", "Intern", "Trustee", "Donor", "Other"];
+  const visibleCards = typeFilter === "All"
+    ? cards
+    : cards.filter((c) => (c.memberType || "Volunteer").toLowerCase() === typeFilter.toLowerCase());
+
   return (
     <>
       <SEO
@@ -114,11 +120,29 @@ export default function IdCards() {
             </div>
           )}
 
+          {/* Member Type Filter Pills */}
+          <div className="mb-8 flex flex-wrap justify-center gap-2">
+            {memberTypes.map((type) => (
+              <button
+                key={type}
+                type="button"
+                onClick={() => setTypeFilter(type)}
+                className={`rounded-full px-4 py-1.5 text-xs font-bold transition ${
+                  typeFilter === type
+                    ? "bg-navy-900 text-white shadow-soft"
+                    : "border border-navy-200 bg-white text-navy-600 hover:border-orange-400 hover:text-navy-900"
+                }`}
+              >
+                {type}
+              </button>
+            ))}
+          </div>
+
           {loading ? (
             <div className="py-16 text-center text-sm font-medium text-navy-500">
               Loading verified ID cards…
             </div>
-          ) : cards.length === 0 ? (
+          ) : visibleCards.length === 0 ? (
             <div className="mx-auto max-w-xl rounded-3xl border border-dashed border-navy-200 bg-white p-10 text-center shadow-soft">
               <span className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-orange-50 text-orange-500">
                 <IdCard size={28} />
@@ -155,7 +179,7 @@ export default function IdCards() {
             </div>
           ) : (
             <div className="grid gap-8 sm:grid-cols-2 lg:grid-cols-3">
-              {cards.map((card) => (
+              {visibleCards.map((card) => (
                 <article
                   key={card.id}
                   className="flex flex-col items-center rounded-3xl border border-navy-100 bg-white p-5 shadow-card transition hover:-translate-y-1 hover:shadow-lifted"
@@ -164,10 +188,27 @@ export default function IdCards() {
 
                   <div className="mt-4 flex w-full max-w-[290px] items-center justify-between gap-2 text-xs">
                     <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2.5 py-1 font-bold text-emerald-700">
-                      <BadgeCheck size={13} /> Published
+                      <BadgeCheck size={13} /> {card.memberType || "Volunteer"}
                     </span>
                     <span className="font-mono font-bold text-navy-600">{card.cardNumber}</span>
                   </div>
+
+                  {(card.designation || card.experienceYears || card.workDetails) && (
+                    <div className="mt-2.5 w-full max-w-[290px] space-y-1 rounded-xl border border-navy-100 bg-navy-50/50 p-3 text-left text-xs text-navy-700">
+                      <p className="font-bold text-navy-900">{card.designation || "Member"}</p>
+                      {card.experienceYears && (
+                        <p className="flex items-center gap-1.5 text-[11px] font-semibold text-amber-800">
+                          <Clock size={12} className="text-amber-600" /> Experience: {card.experienceYears}
+                        </p>
+                      )}
+                      {card.workDetails && (
+                        <p className="flex items-start gap-1.5 text-[11px] leading-snug text-navy-600">
+                          <Briefcase size={12} className="mt-0.5 shrink-0 text-blue-600" />
+                          <span className="line-clamp-2">{card.workDetails}</span>
+                        </p>
+                      )}
+                    </div>
+                  )}
 
                   <div className="mt-3 flex w-full max-w-[290px] gap-2">
                     <button

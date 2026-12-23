@@ -16,6 +16,7 @@ export const mainNavLinks = [
   { label: "Impact", path: "/transparency" },
   { label: "Gallery", path: "/gallery" },
   { label: "ID Cards", path: "/id-cards" },
+  { label: "Appointments", path: "/appointments" },
   { label: "Events", path: "/events" },
   { label: "Contact", path: "/contact" },
 ];
@@ -33,6 +34,7 @@ export const footerQuickLinks = [
   { label: "Our Team", path: "/team" },
   { label: "Gallery", path: "/gallery" },
   { label: "ID Cards", path: "/id-cards" },
+  { label: "Appointments", path: "/appointments" },
   { label: "Events", path: "/events" },
   { label: "Transparency", path: "/transparency" },
   { label: "Contact Us", path: "/contact" },

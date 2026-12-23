@@ -6,6 +6,7 @@
 import { handleAuth } from "./routes/auth.js";
 import { handleAdmin } from "./routes/admin.js";
 import { handleContact } from "./routes/contact.js";
+import { handleAppointments } from "./routes/appointments.js";
 import { handleMedia } from "./routes/media.js";
 import { handlePublic } from "./routes/public.js";
 import { handleHealth } from "./routes/health.js";
@@ -77,6 +78,11 @@ export default {
       // Contact/enquiry form
       if (pathname === "/api/contact") {
         return withHeaders(await handleContact(request, env));
+      }
+
+      // Appointment booking & official letter submission/tracking
+      if (pathname === "/api/appointments" || pathname.startsWith("/api/appointments/")) {
+        return withHeaders(await handleAppointments(request, env, pathname));
       }
 
       // Public data endpoints

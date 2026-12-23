@@ -7,7 +7,8 @@ import PaymentMethod from "../components/donation/PaymentMethod";
 import { useDonationFlow } from "../hooks/useDonationFlow";
 import { DONATION_IMPACT_EXAMPLES } from "../utils/constants";
 import { formatCurrency } from "../utils/payment";
-import { ShieldCheck, HeartHandshake } from "lucide-react";
+import { ShieldCheck, HeartHandshake, CalendarCheck } from "lucide-react";
+import { Link } from "react-router-dom";
 
 export default function Donate() {
   const flow = useDonationFlow();
@@ -74,8 +75,26 @@ export default function Donate() {
                 <p className="text-sm leading-relaxed text-navy-500">
                   RADS does not store payment credentials. Razorpay processes
                   your chosen payment method securely; successful payments are
-                  verified before a receipt is issued.
+                  verified before an instant receipt slip &amp; PDF are issued.
                 </p>
+              </div>
+
+              <div className="rounded-2xl border border-orange-200 bg-orange-50/70 p-5">
+                <div className="flex items-start gap-3">
+                  <CalendarCheck className="mt-0.5 shrink-0 text-orange-600" size={22} />
+                  <div>
+                    <p className="text-sm font-bold text-navy-900">Want to meet or send an official letter?</p>
+                    <p className="mt-1 text-xs leading-relaxed text-navy-600">
+                      Book a donation consultation appointment or submit a formal letter/proposal directly to our office.
+                    </p>
+                    <Link
+                      to="/appointments"
+                      className="mt-3 inline-flex items-center gap-1.5 rounded-xl bg-navy-900 px-4 py-2 text-xs font-bold text-white hover:bg-navy-800"
+                    >
+                      Book Appointment / Send Letter →
+                    </Link>
+                  </div>
+                </div>
               </div>
             </aside>
           </div>

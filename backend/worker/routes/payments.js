@@ -152,12 +152,23 @@ export const handlePayments = withErrors(async (request, env, pathname) => {
       ? await finalizeLocalPayment(env, payment, receiptPdf)
       : await finalizePayment(env, payment);
 
+    const donorRow = (!isLocalFallbackMode(env) && receipt.donorId)
+      ? (await db(env).select().from(donors).where(eq(donors.id, receipt.donorId)).limit(1))[0]
+      : null;
+
     return json(200, {
       receiptId: receipt.id,
       receiptNumber: receipt.receiptNumber,
       paymentId: receipt.paymentId,
+      orderId: receipt.orderId || orderId,
       paymentMethod: receipt.paymentMethod,
+      paymentStatus: receipt.paymentStatus || "captured",
+      purpose: receipt.purpose || "Donation",
       amount: receipt.amountPaise,
+      donorName: donorRow?.fullName || null,
+      donorEmail: donorRow?.email || null,
+      donorMobile: donorRow?.mobile || null,
+      createdAt: receipt.createdAt,
       downloadToken: receipt.downloadToken,
     });
   }
@@ -210,10 +221,25 @@ export const handleReceipts = withErrors(async (request, env, pathname) => {
   if (!receipt) throwError("Receipt not found.", 404, "NOT_FOUND");
   if (action === "download") {
     const bucket = env.RECEIPTS || (isLocalFallbackMode(env) ? env.LOCAL_MEDIA : null);
-    if (!receipt.pdfKey || !bucket) throwError("Receipt PDF is temporarily unavailable.", 503, "RECEIPT_UNAVAILABLE");
-    const object = await bucket.get(receipt.pdfKey);
-    if (!object) throwError("Receipt PDF was not found.", 404, "NOT_FOUND");
-    return new Response(object.body, {
+    if (receipt.pdfKey && bucket) {
+      const object = await bucket.get(receipt.pdfKey).catch(() => null);
+      if (object) {
+        return new Response(object.body, {
+          headers: {
+            "Content-Type": "application/pdf",
+            "Content-Disposition": `attachment; filename="${receipt.receiptNumber}.pdf"`,
+            "Cache-Control": "private, no-store",
+          },
+        });
+      }
+    }
+    // Always fall back to regenerating the PDF on the fly from the database
+    // so receipt links never break after a container restart on Render.
+    const donorRow = (!isLocalFallbackMode(env) && receipt.donorId)
+      ? (await db(env).select().from(donors).where(eq(donors.id, receipt.donorId)).limit(1))[0]
+      : null;
+    const pdfBytes = receiptPdf(receipt, donorRow);
+    return new Response(pdfBytes, {
       headers: {
         "Content-Type": "application/pdf",
         "Content-Disposition": `attachment; filename="${receipt.receiptNumber}.pdf"`,
