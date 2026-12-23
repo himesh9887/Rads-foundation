@@ -1,12 +1,12 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { ArrowRight, Eye, EyeOff, LockKeyhole, ShieldAlert } from "lucide-react";
-import { Navigate, useLocation, useNavigate } from "react-router-dom";
+import { useLocation, useNavigate } from "react-router-dom";
 import AdminBrand from "./components/AdminBrand";
 import { useAdminAuth } from "./auth/AdminAuthContext";
 import { adminApi } from "../services/adminApi";
 
 const safeDestination = (value) =>
-  typeof value === "string" && value.startsWith("/admin") && !value.startsWith("//")
+  typeof value === "string" && value.startsWith("/admin") && !value.startsWith("//") && value !== "/admin/login"
     ? value
     : "/admin/dashboard";
 
@@ -18,18 +18,8 @@ export default function AdminLogin() {
   const [submitting, setSubmitting] = useState(false);
   const navigate = useNavigate();
   const location = useLocation();
-  const { status, refresh, markAuthenticated } = useAdminAuth();
+  const { markAuthenticated } = useAdminAuth();
   const destination = safeDestination(location.state?.from);
-
-  useEffect(() => {
-    if (status === "unknown" && location.state?.reason !== "logout") {
-      refresh().catch(() => {});
-    }
-  }, [status, location.state?.reason, refresh]);
-
-  if (status === "authenticated") {
-    return <Navigate to={destination} replace />;
-  }
 
   async function handleSubmit(event) {
     event.preventDefault();

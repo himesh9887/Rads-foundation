@@ -15,7 +15,7 @@ import { passwordHash, passwordMatches, randomBase64url, sha256hex } from "./cry
 export { passwordHash, passwordMatches };
 
 export const SESSION_COOKIE = "rads_admin_session";
-export const SESSION_MAX_AGE = 60 * 60 * 8; // 8 hours
+export const SESSION_MAX_AGE = 60 * 60 * 2; // 2 hours server-side expiry
 
 // In-memory brute-force map (resets on Worker restart — acceptable for free tier)
 const loginAttempts = new Map();
@@ -34,7 +34,8 @@ export function parseCookies(request) {
 }
 
 export function buildSetCookie(value, maxAge, isProduction) {
-  const flags = `Path=/; HttpOnly; SameSite=Strict; Max-Age=${maxAge}${isProduction ? "; Secure" : ""}`;
+  const maxAgePart = maxAge === null || maxAge === undefined ? "" : `; Max-Age=${maxAge}`;
+  const flags = `Path=/; HttpOnly; SameSite=Strict${maxAgePart}${isProduction ? "; Secure" : ""}`;
   return `${SESSION_COOKIE}=${encodeURIComponent(value)}; ${flags}`;
 }
 
@@ -90,7 +91,8 @@ export async function createSession(env, adminId, isProduction) {
   const tokenHash = await sha256hex(token);
   const expiresAt = new Date(Date.now() + SESSION_MAX_AGE * 1000);
   await db(env).insert(adminSessions).values({ adminId, tokenHash, csrfToken, expiresAt });
-  const cookie = buildSetCookie(token, SESSION_MAX_AGE, isProduction);
+  // Session-only cookie (no Max-Age) so closing the browser always ends login
+  const cookie = buildSetCookie(token, null, isProduction);
   return { cookie, csrfToken };
 }
 
