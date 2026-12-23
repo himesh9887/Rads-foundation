@@ -8,24 +8,24 @@ export default function AnnouncementBar() {
   if (!visible) return null;
 
   return (
-    <div className="relative hidden bg-navy-900 text-navy-100 sm:block">
-      <div className="mx-auto flex w-full max-w-7xl items-center justify-between gap-4 container-px py-2 text-xs sm:text-sm">
-        <p className="truncate font-medium text-navy-200">
+    <div className="relative hidden border-b border-white/10 bg-[#071930] text-navy-100 sm:block">
+      <div className="mx-auto flex w-full max-w-7xl items-center justify-between gap-4 container-px py-2 text-xs leading-snug sm:text-[13px]">
+        <p className="truncate py-0.5 font-medium text-navy-100">
           आपका हर योगदान बदलाव की एक नई लहर लाता है — RADS Foundation से जुड़ने के लिए धन्यवाद।
         </p>
         <div className="flex shrink-0 items-center gap-4">
           <a
             href={`tel:${CONTACT.phoneRaw}`}
-            className="hidden items-center gap-1.5 text-navy-200 transition-colors hover:text-orange-400 md:flex"
+            className="hidden items-center gap-1.5 whitespace-nowrap text-navy-200 transition-colors hover:text-orange-400 md:flex"
           >
-            <Phone size={14} />
+            <Phone size={13} />
             {CONTACT.phone}
           </a>
           <a
             href={`mailto:${CONTACT.email}`}
-            className="hidden items-center gap-1.5 text-navy-200 transition-colors hover:text-orange-400 lg:flex"
+            className="hidden items-center gap-1.5 whitespace-nowrap text-navy-200 transition-colors hover:text-orange-400 lg:flex"
           >
-            <Mail size={14} />
+            <Mail size={13} />
             {CONTACT.email}
           </a>
           <button

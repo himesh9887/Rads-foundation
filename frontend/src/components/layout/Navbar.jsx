@@ -12,8 +12,8 @@ import { useDonationModal } from "../../context/DonationModalContext";
 export default function Navbar() {
   const [scrolled, setScrolled] = useState(false);
   const [drawerOpen, setDrawerOpen] = useState(false);
-  const [openDropdown, setOpenDropdown] = useState(false);
-  const dropdownRef = useRef(null);
+  const [openDropdown, setOpenDropdown] = useState(null);
+  const navRef = useRef(null);
   const { openDonationModal } = useDonationModal();
   const location = useLocation();
 
@@ -26,17 +26,24 @@ export default function Navbar() {
 
   useEffect(() => {
     setDrawerOpen(false);
-    setOpenDropdown(false);
+    setOpenDropdown(null);
   }, [location.pathname]);
 
   useEffect(() => {
     const handleClickOutside = (event) => {
-      if (dropdownRef.current && !dropdownRef.current.contains(event.target)) {
-        setOpenDropdown(false);
+      if (navRef.current && !navRef.current.contains(event.target)) {
+        setOpenDropdown(null);
       }
     };
+    const handleKeyDown = (event) => {
+      if (event.key === "Escape") setOpenDropdown(null);
+    };
     document.addEventListener("mousedown", handleClickOutside);
-    return () => document.removeEventListener("mousedown", handleClickOutside);
+    document.addEventListener("keydown", handleKeyDown);
+    return () => {
+      document.removeEventListener("mousedown", handleClickOutside);
+      document.removeEventListener("keydown", handleKeyDown);
+    };
   }, []);
 
   const isDark = !scrolled;
@@ -47,49 +54,53 @@ export default function Navbar() {
       <div
         className={`transition-all duration-300 ${
           scrolled
-            ? "bg-white/90 shadow-soft backdrop-blur-md"
-            : "bg-navy-900/85 backdrop-blur-sm"
+            ? "border-b border-navy-100/80 bg-white/95 shadow-soft backdrop-blur-md"
+            : "bg-navy-900/90 backdrop-blur-sm"
         }`}
       >
         <Container>
           <nav
-            className="flex h-16 items-center justify-between sm:h-20"
+            ref={navRef}
+            className="flex h-16 items-center justify-between gap-3 sm:h-[72px] lg:gap-4"
             aria-label="Main navigation"
           >
             <Logo light={isDark} />
 
-            <ul className="hidden items-center gap-1 lg:flex">
-              {mainNavLinks.map((link) =>
-                link.children ? (
-                  <li key={link.path} ref={dropdownRef} className="relative">
+            <ul className="hidden items-center gap-0.5 lg:flex xl:gap-1.5">
+              {mainNavLinks.map((link) => {
+                const isOpen = openDropdown === link.label;
+                return link.children ? (
+                  <li key={link.label} className="relative shrink-0">
                     <button
                       type="button"
-                      onClick={() => setOpenDropdown((prev) => !prev)}
-                      aria-expanded={openDropdown}
+                      onClick={() => setOpenDropdown((prev) => (prev === link.label ? null : link.label))}
+                      aria-expanded={isOpen}
                       aria-haspopup="true"
-                      className={`flex items-center gap-1 rounded-lg px-3.5 py-2.5 text-sm font-semibold transition-colors ${
-                        isDark
+                      className={`flex items-center gap-1 whitespace-nowrap rounded-lg px-2.5 py-2 text-[13.5px] font-semibold transition-colors xl:px-3 xl:text-sm ${
+                        isOpen
+                          ? "text-orange-500"
+                          : isDark
                           ? "text-white/90 hover:text-orange-300"
                           : "text-navy-700 hover:text-orange-600"
                       }`}
                     >
                       {link.label}
                       <ChevronDown
-                        size={15}
-                        className={`transition-transform ${openDropdown ? "rotate-180" : ""}`}
+                        size={14}
+                        className={`shrink-0 transition-transform ${isOpen ? "rotate-180" : ""}`}
                       />
                     </button>
-                    {openDropdown && (
-                      <div className="absolute left-0 top-full mt-2 w-64 overflow-hidden rounded-xl border border-navy-100 bg-white py-2 shadow-lifted">
+                    {isOpen && (
+                      <div className="absolute left-0 top-full mt-2 w-60 overflow-hidden rounded-xl border border-navy-100 bg-white py-2 shadow-lifted">
                         {link.children.map((child) => (
                           <NavLink
                             key={child.path}
                             to={child.path}
                             className={({ isActive }) =>
-                              `block px-4 py-2.5 text-sm font-medium transition-colors ${
+                              `block whitespace-nowrap px-4 py-2.5 text-sm font-medium transition-colors ${
                                 isActive
                                   ? "bg-orange-50 text-orange-600"
-                                  : "text-navy-600 hover:bg-navy-50 hover:text-navy-900"
+                                  : "text-navy-700 hover:bg-navy-50 hover:text-navy-900"
                               }`
                             }
                           >
@@ -100,12 +111,12 @@ export default function Navbar() {
                     )}
                   </li>
                 ) : (
-                  <li key={link.path}>
+                  <li key={link.path} className="shrink-0">
                     <NavLink
                       to={link.path}
                       end={link.path === "/"}
                       className={({ isActive }) =>
-                        `block rounded-lg px-3.5 py-2.5 text-sm font-semibold transition-colors ${
+                        `block whitespace-nowrap rounded-lg px-2.5 py-2 text-[13.5px] font-semibold transition-colors xl:px-3 xl:text-sm ${
                           isActive
                             ? "text-orange-500"
                             : isDark
@@ -117,19 +128,25 @@ export default function Navbar() {
                       {link.label}
                     </NavLink>
                   </li>
-                )
-              )}
+                );
+              })}
             </ul>
 
-            <div className="flex items-center gap-2">
+            <div className="flex shrink-0 items-center gap-2">
               <div className="hidden sm:block">
-                <Button onClick={openDonationModal}>Donate Now</Button>
+                <Button
+                  size="sm"
+                  onClick={openDonationModal}
+                  className="whitespace-nowrap px-4 py-2.5 text-sm font-bold xl:px-5"
+                >
+                  Donate Now
+                </Button>
               </div>
               <button
                 type="button"
                 onClick={() => setDrawerOpen(true)}
                 aria-label="Open menu"
-                className={`flex h-11 w-11 items-center justify-center rounded-xl transition-colors lg:hidden ${
+                className={`flex h-10 w-10 items-center justify-center rounded-xl transition-colors lg:hidden ${
                   isDark
                     ? "text-white hover:bg-white/10"
                     : "text-navy-800 hover:bg-navy-100"

@@ -83,23 +83,25 @@ export default function MobileDrawer({ isOpen, onClose }) {
                     </NavLink>
                     {link.children && (
                       <ul className="ml-3 mt-1 flex flex-col gap-0.5 border-l-2 border-navy-100 pl-3">
-                        {link.children.slice(1).map((child) => (
-                          <li key={child.path}>
-                            <NavLink
-                              to={child.path}
-                              onClick={onClose}
-                              className={({ isActive }) =>
-                                `block rounded-lg px-3 py-2.5 text-sm font-medium transition-colors ${
-                                  isActive
-                                    ? "text-orange-600"
-                                    : "text-navy-500 hover:text-navy-800"
-                                }`
-                              }
-                            >
-                              {child.label}
-                            </NavLink>
-                          </li>
-                        ))}
+                        {link.children
+                          .filter((child) => child.path !== link.path)
+                          .map((child) => (
+                            <li key={child.path}>
+                              <NavLink
+                                to={child.path}
+                                onClick={onClose}
+                                className={({ isActive }) =>
+                                  `block rounded-lg px-3 py-2.5 text-sm font-medium transition-colors ${
+                                    isActive
+                                      ? "text-orange-600"
+                                      : "text-navy-500 hover:text-navy-800"
+                                  }`
+                                }
+                              >
+                                {child.label}
+                              </NavLink>
+                            </li>
+                          ))}
                       </ul>
                     )}
                   </li>

@@ -13,12 +13,19 @@ export const mainNavLinks = [
       { label: "Rural Development", path: "/rural-development" },
     ],
   },
-  { label: "Impact", path: "/transparency" },
   { label: "Camps", path: "/camps" },
-  { label: "Gallery", path: "/gallery" },
-  { label: "ID Cards", path: "/id-cards" },
+  {
+    label: "Community",
+    path: "/id-cards",
+    children: [
+      { label: "ID Cards & Verification", path: "/id-cards" },
+      { label: "Our Team & Volunteers", path: "/team" },
+      { label: "Transparency & Expenses", path: "/transparency" },
+      { label: "Gallery", path: "/gallery" },
+      { label: "Events", path: "/events" },
+    ],
+  },
   { label: "Appointments", path: "/appointments" },
-  { label: "Events", path: "/events" },
   { label: "Contact", path: "/contact" },
 ];
 
@@ -33,6 +40,7 @@ export const footerProgramLinks = [
 export const footerQuickLinks = [
   { label: "About Us", path: "/about" },
   { label: "Our Team", path: "/team" },
+  { label: "Donation Camps", path: "/camps" },
   { label: "Gallery", path: "/gallery" },
   { label: "ID Cards", path: "/id-cards" },
   { label: "Appointments", path: "/appointments" },
