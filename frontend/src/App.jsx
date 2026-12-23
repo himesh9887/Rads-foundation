@@ -50,10 +50,10 @@ export default function App() {
   return (
     <AdminAuthProvider><Suspense fallback={<Loader fullScreen label="Loading page" />}>
       <Routes>
+        <Route path="/admin" element={<Navigate to="/admin/login" replace />} />
         <Route path="/admin/login" element={<AdminLogin />} />
         <Route element={<AdminProtectedRoute />}>
         <Route path="/admin" element={<AdminLayout />}>
-          <Route index element={<Navigate to="dashboard" replace />} />
           <Route path="dashboard" element={<AdminDashboard />} />
           <Route path="donations" element={<AdminDonations />} />
           <Route path="receipts" element={<AdminReceipts />} />
