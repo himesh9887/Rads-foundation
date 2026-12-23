@@ -11,7 +11,7 @@ export const FOUNDATION = {
   hindiTagline: "सेवा समर्पण संघर्ष",
   registrationNo: "COOP/2026/KHAIRTHAL-TIJARA/500668",
   logoUrl: "/logo.png",
-  siteUrl: "https://radsfoundation.com",
+  siteUrl: "https://www.radsfoundation.com",
   description:
     "We are dedicated to helping underprivileged families through education, healthcare, food distribution, women empowerment, and community development programs across rural areas.",
   foundedYear: 2012,

@@ -3,7 +3,7 @@ import { useEffect } from "react";
 const SITE_NAME = "Rural Area Development Society";
 const DEFAULT_DESCRIPTION =
   "RADS is a registered charitable society working for rural communities through education, healthcare, food relief, women empowerment and community development across India.";
-const SITE_URL = "https://radsfoundation.com";
+const SITE_URL = "https://www.radsfoundation.com";
 const DEFAULT_IMAGE = `${SITE_URL}/og-image.png`;
 
 function setMetaTag(attr, key, content) {

@@ -5,14 +5,16 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="theme-color" content="#0B2545" />
 
-    <!-- Favicons & App Icons (Google Search requires square 48x48+ multiple) -->
+    <!-- Favicons & App Icons (Google Search requires square 48x48+ multiple on root origin) -->
+    <link rel="shortcut icon" href="/favicon.ico" />
     <link rel="icon" href="/favicon.ico" sizes="any" />
     <link rel="icon" type="image/png" sizes="48x48" href="/favicon-48x48.png" />
     <link rel="icon" type="image/png" sizes="96x96" href="/favicon-96x96.png" />
+    <link rel="icon" type="image/png" sizes="144x144" href="/favicon-144x144.png" />
+    <link rel="icon" type="image/png" sizes="192x192" href="/android-chrome-192x192.png" />
+    <link rel="icon" type="image/png" sizes="512x512" href="/android-chrome-512x512.png" />
     <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png" />
     <link rel="icon" type="image/png" sizes="16x16" href="/favicon-16x16.png" />
-    <link rel="icon" type="image/png" sizes="192x192" href="/android-chrome-192x192.png" />
-    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
     <link rel="manifest" href="/site.webmanifest" />
 
@@ -35,19 +37,19 @@
       content="RADS, Rural Area Development Society, RADS Foundation, Khairthal-Tijara NGO, Rajasthan NGO, Rural Development, Charity, Food Relief, Education, Healthcare, Women Empowerment"
     />
     <meta name="author" content="Rural Area Development Society (RADS)" />
-    <link rel="canonical" href="https://radsfoundation.com/" />
+    <link rel="canonical" href="https://www.radsfoundation.com/" />
 
     <!-- Open Graph / WhatsApp / Facebook -->
-    <meta property="og:site_name" content="Rural Area Development Society (RADS)" />
+    <meta property="og:site_name" content="Rural Area Development Society" />
     <meta property="og:type" content="website" />
-    <meta property="og:url" content="https://radsfoundation.com/" />
+    <meta property="og:url" content="https://www.radsfoundation.com/" />
     <meta property="og:title" content="Rural Area Development Society (RADS) | Empowering Rural Communities" />
     <meta
       property="og:description"
       content="Registered society (COOP/2026/KHAIRTHAL-TIJARA/500668) empowering rural communities through education, healthcare, food relief, and women empowerment."
     />
-    <meta property="og:image" content="https://radsfoundation.com/og-image.png" />
-    <meta property="og:image:secure_url" content="https://radsfoundation.com/og-image.png" />
+    <meta property="og:image" content="https://www.radsfoundation.com/og-image.png" />
+    <meta property="og:image:secure_url" content="https://www.radsfoundation.com/og-image.png" />
     <meta property="og:image:type" content="image/png" />
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
@@ -61,35 +63,54 @@
       name="twitter:description"
       content="Empowering rural communities through education, healthcare, food relief, and women empowerment."
     />
-    <meta name="twitter:image" content="https://radsfoundation.com/og-image.png" />
+    <meta name="twitter:image" content="https://www.radsfoundation.com/og-image.png" />
     <meta name="twitter:image:alt" content="Rural Area Development Society (RADS) official logo" />
 
-    <!-- Structured Data (JSON-LD) for Google Search Logo & Organization Panel -->
+    <!-- Structured Data (JSON-LD) for Google Search Site Name, Favicon & Organization Logo -->
     <script type="application/ld+json">
       {
         "@context": "https://schema.org",
-        "@type": "NGO",
-        "name": "Rural Area Development Society",
-        "alternateName": ["RADS", "RADS Foundation"],
-        "url": "https://radsfoundation.com",
-        "logo": "https://radsfoundation.com/android-chrome-512x512.png",
-        "image": "https://radsfoundation.com/og-image.png",
-        "description": "RADS (Rural Area Development Society) is a registered society working for rural communities through education, healthcare, food relief, women empowerment and community development.",
-        "slogan": "सेवा समर्पण संघर्ष",
-        "identifier": "COOP/2026/KHAIRTHAL-TIJARA/500668",
-        "email": "contact@radsfoundation.org",
-        "telephone": "+91-94618-27693",
-        "address": {
-          "@type": "PostalAddress",
-          "streetAddress": "Village Chawandi Kalan, Post Titarka, Tehsil Tijara",
-          "addressLocality": "Khairthal-Tijara",
-          "addressRegion": "Rajasthan",
-          "postalCode": "301411",
-          "addressCountry": "IN"
-        },
-        "sameAs": [
-          "https://www.facebook.com/share/1ANzsyqkNc/",
-          "https://www.instagram.com/radsfoundation1"
+        "@graph": [
+          {
+            "@type": "WebSite",
+            "@id": "https://www.radsfoundation.com/#website",
+            "url": "https://www.radsfoundation.com/",
+            "name": "Rural Area Development Society",
+            "alternateName": ["RADS", "RADS Foundation"],
+            "inLanguage": "en-IN"
+          },
+          {
+            "@type": "NGO",
+            "@id": "https://www.radsfoundation.com/#organization",
+            "name": "Rural Area Development Society",
+            "alternateName": ["RADS", "RADS Foundation"],
+            "url": "https://www.radsfoundation.com/",
+            "logo": {
+              "@type": "ImageObject",
+              "url": "https://www.radsfoundation.com/android-chrome-512x512.png",
+              "width": 512,
+              "height": 512,
+              "caption": "Rural Area Development Society (RADS) Official Logo"
+            },
+            "image": "https://www.radsfoundation.com/og-image.png",
+            "description": "RADS (Rural Area Development Society) is a registered society working for rural communities through education, healthcare, food relief, women empowerment and community development.",
+            "slogan": "सेवा समर्पण संघर्ष",
+            "identifier": "COOP/2026/KHAIRTHAL-TIJARA/500668",
+            "email": "contact@radsfoundation.org",
+            "telephone": "+91-94618-27693",
+            "address": {
+              "@type": "PostalAddress",
+              "streetAddress": "Village Chawandi Kalan, Post Titarka, Tehsil Tijara",
+              "addressLocality": "Khairthal-Tijara",
+              "addressRegion": "Rajasthan",
+              "postalCode": "301411",
+              "addressCountry": "IN"
+            },
+            "sameAs": [
+              "https://www.facebook.com/share/1ANzsyqkNc/",
+              "https://www.instagram.com/radsfoundation1"
+            ]
+          }
         ]
       }
     </script>
