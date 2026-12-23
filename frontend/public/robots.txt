@@ -3,4 +3,4 @@ Allow: /
 Disallow: /admin/
 Disallow: /api/
 
-Sitemap: https://www.radsfoundation.com/sitemap.xml
+Sitemap: https://radsfoundation.com/sitemap.xml
