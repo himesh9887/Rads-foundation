@@ -34,6 +34,8 @@ const MIME_TYPES = {
   ".woff": "font/woff",
   ".woff2": "font/woff2",
   ".pdf": "application/pdf",
+  ".webmanifest": "application/manifest+json; charset=utf-8",
+  ".xml": "application/xml; charset=utf-8",
 };
 
 function getMimeType(filePath) {
@@ -282,6 +284,10 @@ async function ensureReceiptsSchema() {
     await sql`CREATE INDEX IF NOT EXISTS "payment_webhook_events_payment_idx" ON "payment_webhook_events" USING btree ("payment_id")`;
     await sql`CREATE TABLE IF NOT EXISTS "notification_logs" ("id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL, "receipt_id" uuid NOT NULL REFERENCES "payment_receipts"("id") ON DELETE cascade, "channel" varchar(20) NOT NULL, "recipient" varchar(254) NOT NULL, "delivery_status" varchar(30) NOT NULL, "provider_message_id" varchar(160), "error_message" text, "retry_count" integer DEFAULT 0 NOT NULL, "sent_at" timestamp with time zone, "created_at" timestamp with time zone DEFAULT now() NOT NULL)`;
     await sql`CREATE INDEX IF NOT EXISTS "notification_logs_receipt_idx" ON "notification_logs" USING btree ("receipt_id")`;
+    await sql`CREATE TABLE IF NOT EXISTS "id_card_sequences" ("card_year" integer PRIMARY KEY NOT NULL, "current_value" integer DEFAULT 0 NOT NULL, "updated_at" timestamp with time zone DEFAULT now() NOT NULL)`;
+    await sql`CREATE TABLE IF NOT EXISTS "id_cards" ("id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL, "card_number" varchar(40) NOT NULL, "full_name" varchar(160) NOT NULL, "phone" varchar(30) NOT NULL, "address" text NOT NULL, "designation" varchar(120) DEFAULT 'Member' NOT NULL, "blood_group" varchar(16), "media_id" uuid REFERENCES "media_assets"("id") ON DELETE set null, "photo_url" text, "issue_date" varchar(20) NOT NULL, "valid_until" varchar(20), "status" "publication_status" DEFAULT 'draft' NOT NULL, "created_by" uuid REFERENCES "admin_users"("id") ON DELETE set null, "created_at" timestamp with time zone DEFAULT now() NOT NULL, "updated_at" timestamp with time zone DEFAULT now() NOT NULL)`;
+    await sql`CREATE UNIQUE INDEX IF NOT EXISTS "id_cards_card_number_unique" ON "id_cards" USING btree ("card_number")`;
+    await sql`CREATE INDEX IF NOT EXISTS "id_cards_status_created_idx" ON "id_cards" USING btree ("status", "created_at")`;
   } catch (error) {
     console.warn("[render-server] Receipt schema check skipped:", error?.message || error);
   }

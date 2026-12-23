@@ -2,8 +2,9 @@ import { useEffect } from "react";
 
 const SITE_NAME = "Rural Area Development Society";
 const DEFAULT_DESCRIPTION =
-  "RADS is a charitable foundation working for rural communities through education, healthcare, food relief, women empowerment and community development across India.";
-const SITE_URL = "https://radsfoundation.org";
+  "RADS is a registered charitable society working for rural communities through education, healthcare, food relief, women empowerment and community development across India.";
+const SITE_URL = "https://radsfoundation.com";
+const DEFAULT_IMAGE = `${SITE_URL}/og-image.png`;
 
 function setMetaTag(attr, key, content) {
   if (!content) return;
@@ -29,27 +30,34 @@ function setLinkTag(rel, href) {
 
 /**
  * Lightweight, dependency-free SEO component. Mount at the top of any page
- * to set the document title, meta description and canonical URL.
+ * to set the document title, meta description, Open Graph, Twitter and canonical URL.
  */
 export default function SEO({
   title,
   description = DEFAULT_DESCRIPTION,
   path = "",
+  image = DEFAULT_IMAGE,
 }) {
   useEffect(() => {
-    const fullTitle = title ? `${title} | ${SITE_NAME}` : `${SITE_NAME} | Empowering Rural Communities`;
+    const fullTitle = title ? `${title} | ${SITE_NAME}` : `${SITE_NAME} (RADS) | Empowering Rural Communities`;
     document.title = fullTitle;
-
-    setMetaTag("name", "description", description);
-    setMetaTag("property", "og:title", fullTitle);
-    setMetaTag("property", "og:description", description);
-    setMetaTag("property", "og:type", "website");
-    setMetaTag("name", "twitter:card", "summary_large_image");
 
     const canonicalUrl = `${SITE_URL}${path}`;
     setLinkTag("canonical", canonicalUrl);
+
+    setMetaTag("name", "description", description);
+    setMetaTag("property", "og:site_name", `${SITE_NAME} (RADS)`);
+    setMetaTag("property", "og:title", fullTitle);
+    setMetaTag("property", "og:description", description);
+    setMetaTag("property", "og:type", "website");
     setMetaTag("property", "og:url", canonicalUrl);
-  }, [title, description, path]);
+    setMetaTag("property", "og:image", image);
+    setMetaTag("property", "og:image:alt", `${SITE_NAME} official logo`);
+    setMetaTag("name", "twitter:card", "summary_large_image");
+    setMetaTag("name", "twitter:title", fullTitle);
+    setMetaTag("name", "twitter:description", description);
+    setMetaTag("name", "twitter:image", image);
+  }, [title, description, path, image]);
 
   return null;
 }

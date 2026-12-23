@@ -29,6 +29,13 @@ import {
   listLocalDonations,
   listLocalDonors,
 } from "../utils/localPaymentsStore.js";
+import {
+  createLocalIdCard,
+  deleteLocalIdCard,
+  getLocalIdCard,
+  listLocalIdCards,
+  updateLocalIdCard,
+} from "../utils/localIdCardsStore.js";
 
 async function sha1hex(message) {
   const encoder = new TextEncoder();
@@ -48,6 +55,8 @@ import {
   events,
   galleryItems,
   galleryCategories,
+  idCards,
+  idCardSequences,
   mediaAssets,
   programs,
   websiteContent,
@@ -57,7 +66,7 @@ import { requireAdmin } from "../auth/session.js";
 import { logActivity } from "../utils/activity.js";
 import { json, methodNotAllowed, withErrors, throwError } from "../utils/response.js";
 import { bodyJson, getQuery, getPathSegments, parsePagination } from "../utils/request.js";
-import { donationSchema, parse } from "../utils/validation.js";
+import { donationSchema, idCardSchema, idCardUpdateSchema, parse } from "../utils/validation.js";
 
 const resources = {
   campaigns,
@@ -68,6 +77,7 @@ const resources = {
   enquiries,
   gallery: galleryItems,
   "gallery-categories": galleryCategories,
+  "id-cards": idCards,
   content: websiteContent,
   media: mediaAssets,
   "activity-logs": activityLogs,
@@ -85,6 +95,7 @@ const writableFields = {
   "donation-notes": ["note"],
   gallery: ["mediaId", "categoryId", "title", "shortDescription", "fullDescription", "altText", "activityDate", "location", "tags", "placements", "featured", "status", "displayOrder"],
   "gallery-categories": ["name", "slug"],
+  "id-cards": ["fullName", "phone", "address", "designation", "bloodGroup", "mediaId", "photoUrl", "issueDate", "validUntil", "status"],
   content: ["section", "contentKey", "value", "status"],
   media: ["type", "cloudinaryPublicId", "secureUrl", "thumbnailUrl", "bytes", "mimeType", "durationSeconds"],
   donations: ["donorId", "campaignId", "paymentMethod", "paymentReference", "upiTransactionReference", "adminNotes"],
@@ -134,6 +145,33 @@ async function listResource(resource, query, envObj) {
   }
   const search = String(query.search || "").trim().replace(/[%_]/g, "");
   const status = String(query.status || "").trim();
+
+  if (resource === "id-cards") {
+    const where = search
+      ? sql`(${idCards.fullName} ilike ${`%${search}%`} or ${idCards.cardNumber} ilike ${`%${search}%`} or ${idCards.phone} ilike ${`%${search}%`})`
+      : undefined;
+    const [rows, totalRow] = await Promise.all([
+      db(envObj)
+        .select({ card: idCards, media: mediaAssets })
+        .from(idCards)
+        .leftJoin(mediaAssets, eq(idCards.mediaId, mediaAssets.id))
+        .where(where)
+        .orderBy(desc(idCards.createdAt))
+        .limit(pageSize)
+        .offset((page - 1) * pageSize),
+      db(envObj).select({ total: count() }).from(idCards).where(where),
+    ]);
+    return {
+      items: rows.map(({ card, media }) => ({
+        ...card,
+        media,
+        photoUrl: card.photoUrl || media?.secureUrl || null,
+      })),
+      page,
+      pageSize,
+      total: Number(totalRow[0]?.total || 0),
+    };
+  }
 
   if (resource === "donations") {
     const clauses = [];
@@ -300,7 +338,53 @@ async function getDashboard(envObj) {
   };
 }
 
+async function nextIdCardNumber(envObj) {
+  const year = new Date().getFullYear();
+  const [row] = await db(envObj)
+    .insert(idCardSequences)
+    .values({ cardYear: year, currentValue: 1, updatedAt: new Date() })
+    .onConflictDoUpdate({
+      target: idCardSequences.cardYear,
+      set: {
+        currentValue: sql`${idCardSequences.currentValue} + 1`,
+        updatedAt: new Date(),
+      },
+    })
+    .returning();
+  return `RADS-${year}-${String(row.currentValue).padStart(4, "0")}`;
+}
+
+function defaultIdCardDates() {
+  const now = new Date();
+  const issueDate = now.toISOString().slice(0, 10);
+  const nextYear = new Date(now);
+  nextYear.setFullYear(nextYear.getFullYear() + 1);
+  nextYear.setDate(nextYear.getDate() - 1);
+  return { issueDate, validUntil: nextYear.toISOString().slice(0, 10) };
+}
+
 async function createRecord(resource, body, admin, envObj) {
+  if (resource === "id-cards") {
+    const value = parse(idCardSchema, body);
+    const defaults = defaultIdCardDates();
+    const cardNumber = await nextIdCardNumber(envObj);
+    const [record] = await db(envObj).insert(idCards).values({
+      cardNumber,
+      fullName: value.fullName,
+      phone: value.phone,
+      address: value.address,
+      designation: value.designation || "Member",
+      bloodGroup: value.bloodGroup || null,
+      mediaId: value.mediaId || null,
+      photoUrl: value.photoUrl || null,
+      issueDate: value.issueDate || defaults.issueDate,
+      validUntil: value.validUntil || defaults.validUntil,
+      status: value.status || "draft",
+      createdBy: admin.id,
+    }).returning();
+    await logActivity(envObj, admin.id, "id_cards.created", "id_cards", record.id, { cardNumber });
+    return record;
+  }
   if (resource === "media") {
     const type = body.type === "video" ? "video" : body.type === "image" ? "image" : null;
     if (!type || typeof body.cloudinaryPublicId !== "string" || !body.cloudinaryPublicId) {
@@ -375,6 +459,17 @@ async function createRecord(resource, body, admin, envObj) {
 }
 
 async function updateRecord(resource, id, body, admin, envObj) {
+  if (resource === "id-cards") {
+    const value = parse(idCardUpdateSchema, body);
+    if (!Object.keys(value).length) throwError("No fields to update.", 400);
+    const update = { ...value, updatedAt: new Date() };
+    if (Object.hasOwn(update, "photoUrl") && update.photoUrl === "") update.photoUrl = null;
+    if (Object.hasOwn(update, "bloodGroup") && update.bloodGroup === "") update.bloodGroup = null;
+    const [record] = await db(envObj).update(idCards).set(update).where(eq(idCards.id, id)).returning();
+    if (!record) throwError("ID card not found.", 404, "NOT_FOUND");
+    await logActivity(envObj, admin.id, `id_cards.${record.status === "published" ? "published" : "updated"}`, "id_cards", id);
+    return record;
+  }
   if (resource === "donations") {
     const value = safeFields("donations", body);
     const status = body.status;
@@ -574,6 +669,28 @@ export const handleAdmin = withErrors(async (request, env, pathname) => {
       }
       if (request.method === "DELETE" && id) {
         await deleteLocalEvent(env, id);
+        return new Response(null, { status: 204 });
+      }
+      return methodNotAllowed(["GET", "POST", "PATCH", "DELETE"]);
+    }
+    if (resource === "id-cards") {
+      if (request.method === "GET") {
+        if (id) return json(200, await getLocalIdCard(env, id, { publishedOnly: false }));
+        const { page, pageSize } = parsePagination(query);
+        return json(200, await listLocalIdCards(env, { page, pageSize, publishedOnly: false, search: query.search || "" }));
+      }
+      if (request.method === "POST") {
+        const body = await bodyJson(request);
+        const value = parse(idCardSchema, body);
+        return json(201, await createLocalIdCard(env, admin.id, value));
+      }
+      if (request.method === "PATCH" && id) {
+        const body = await bodyJson(request);
+        const value = parse(idCardUpdateSchema, body);
+        return json(200, await updateLocalIdCard(env, id, value));
+      }
+      if (request.method === "DELETE" && id) {
+        await deleteLocalIdCard(env, id);
         return new Response(null, { status: 204 });
       }
       return methodNotAllowed(["GET", "POST", "PATCH", "DELETE"]);

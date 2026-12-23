@@ -9,6 +9,7 @@ import {
   programs,
   galleryItems,
   galleryCategories,
+  idCards,
   mediaAssets,
   websiteContent,
 } from "../../server/db/schema.js";
@@ -16,6 +17,7 @@ import { db } from "../utils/db.js";
 import { isLocalFallbackMode } from "../utils/env.js";
 import { listLocalGallery, serveLocalMediaResponse } from "../utils/localGalleryStore.js";
 import { getLocalEventBySlug, listLocalEvents } from "../utils/localEventsStore.js";
+import { getLocalIdCard, listLocalIdCards } from "../utils/localIdCardsStore.js";
 import { json, methodNotAllowed, withErrors, throwError } from "../utils/response.js";
 import { getQuery, getPathSegments, parsePagination } from "../utils/request.js";
 
@@ -56,6 +58,13 @@ export const handlePublic = withErrors(async (request, env, pathname) => {
     if (resource === "programs" || resource === "content") {
       if (id) throwError("Not found.", 404, "NOT_FOUND");
       return json(200, { items: [] });
+    }
+    if (resource === "id-cards") {
+      if (id) {
+        return json(200, await getLocalIdCard(env, id, { publishedOnly: true }));
+      }
+      const { page, pageSize } = parsePagination(query);
+      return json(200, await listLocalIdCards(env, { page, pageSize, publishedOnly: true, search: query.search || "" }));
     }
     return json(404, { error: "NOT_FOUND", message: "Public endpoint not found." });
   }
@@ -155,6 +164,55 @@ export const handlePublic = withErrors(async (request, env, pathname) => {
       .where(and(...conditions))
       .orderBy(asc(websiteContent.section), asc(websiteContent.contentKey));
     return json(200, { items });
+  }
+
+  // GET /api/public/id-cards (published only) or GET /api/public/id-cards/:cardNumberOrId
+  if (resource === "id-cards") {
+    if (id) {
+      const needle = decodeURIComponent(id).trim();
+      const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(needle);
+      const matchClause = isUuid
+        ? sql`(${idCards.id} = ${needle}::uuid or lower(${idCards.cardNumber}) = lower(${needle}))`
+        : sql`lower(${idCards.cardNumber}) = lower(${needle})`;
+      const [row] = await db(env)
+        .select({ card: idCards, media: mediaAssets })
+        .from(idCards)
+        .leftJoin(mediaAssets, eq(idCards.mediaId, mediaAssets.id))
+        .where(and(eq(idCards.status, "published"), matchClause))
+        .limit(1);
+      if (!row) throwError("Published ID card not found.", 404, "NOT_FOUND");
+      return json(200, {
+        ...row.card,
+        photoUrl: row.card.photoUrl || row.media?.secureUrl || null,
+      });
+    }
+
+    const { page, pageSize } = parsePagination(query);
+    const search = String(query.search || "").trim().replace(/[%_]/g, "");
+    const whereClause = search
+      ? and(
+          eq(idCards.status, "published"),
+          sql`(${idCards.fullName} ilike ${`%${search}%`} or ${idCards.cardNumber} ilike ${`%${search}%`})`
+        )
+      : eq(idCards.status, "published");
+
+    const rows = await db(env)
+      .select({ card: idCards, media: mediaAssets })
+      .from(idCards)
+      .leftJoin(mediaAssets, eq(idCards.mediaId, mediaAssets.id))
+      .where(whereClause)
+      .orderBy(desc(idCards.createdAt))
+      .limit(pageSize)
+      .offset((page - 1) * pageSize);
+
+    return json(200, {
+      items: rows.map(({ card, media }) => ({
+        ...card,
+        photoUrl: card.photoUrl || media?.secureUrl || null,
+      })),
+      page,
+      pageSize,
+    });
   }
 
   return json(404, { error: "NOT_FOUND", message: "Public endpoint not found." });

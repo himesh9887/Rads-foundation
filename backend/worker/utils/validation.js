@@ -59,6 +59,54 @@ export const upiSchema = z.object({
   effectiveAt: z.string().datetime(),
 });
 
+const safePhotoUrl = z
+  .string()
+  .trim()
+  .max(400_000)
+  .refine(
+    (val) =>
+      val === "" ||
+      val.startsWith("https://") ||
+      val.startsWith("http://") ||
+      val.startsWith("/api/") ||
+      val.startsWith("/media/") ||
+      val.startsWith("data:image/jpeg;base64,") ||
+      val.startsWith("data:image/png;base64,") ||
+      val.startsWith("data:image/webp;base64,"),
+    "Photo must be a valid image upload or URL."
+  );
+
+export const idCardSchema = z.object({
+  fullName: z.string().trim().min(2, "Full name is required.").max(160),
+  phone: z
+    .string()
+    .trim()
+    .min(7, "Please enter a valid contact number.")
+    .max(30, "Contact number is too long.")
+    .regex(/^[0-9+\-\s()]{7,30}$/, "Contact number contains invalid characters."),
+  address: z.string().trim().min(5, "Address is required.").max(1000),
+  designation: z.string().trim().min(1).max(120).optional().default("Member"),
+  bloodGroup: z.string().trim().max(16).optional().nullable(),
+  mediaId: z.string().uuid().optional().nullable(),
+  photoUrl: safePhotoUrl.optional().nullable(),
+  issueDate: z.string().trim().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
+  validUntil: z.string().trim().regex(/^\d{4}-\d{2}-\d{2}$/).optional().nullable(),
+  status: z.enum(["draft", "published", "archived"]).optional().default("draft"),
+});
+
+export const idCardUpdateSchema = z.object({
+  fullName: z.string().trim().min(2).max(160).optional(),
+  phone: z.string().trim().min(7).max(30).regex(/^[0-9+\-\s()]{7,30}$/).optional(),
+  address: z.string().trim().min(5).max(1000).optional(),
+  designation: z.string().trim().min(1).max(120).optional(),
+  bloodGroup: z.string().trim().max(16).optional().nullable(),
+  mediaId: z.string().uuid().optional().nullable(),
+  photoUrl: safePhotoUrl.optional().nullable(),
+  issueDate: z.string().trim().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
+  validUntil: z.string().trim().regex(/^\d{4}-\d{2}-\d{2}$/).optional().nullable(),
+  status: z.enum(["draft", "published", "archived"]).optional(),
+});
+
 export function parse(schema, body) {
   const result = schema.safeParse(body);
   if (!result.success) {

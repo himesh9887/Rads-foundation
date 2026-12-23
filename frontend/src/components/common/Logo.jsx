@@ -1,9 +1,7 @@
 import { Link } from "react-router-dom";
 
 /**
- * Text-based fallback brand mark. Replace the icon/wordmark below with a
- * real logo asset (e.g. an <img src={logo} />) once one is available —
- * this is the single place that renders the brand identity site-wide.
+ * Official RADS Foundation brand mark rendered site-wide.
  */
 export default function Logo({ light = false, compact = false, className = "" }) {
   return (
@@ -12,7 +10,11 @@ export default function Logo({ light = false, compact = false, className = "" })
       className={`group flex items-center gap-2.5 ${className}`}
       aria-label="Rural Area Development Society — Home"
     >
-      <img src="/media/rads/logo.jpeg" alt="RADS logo" className="h-10 w-10 shrink-0 rounded-full object-cover shadow-soft transition-transform group-hover:scale-105" />
+      <img
+        src="/logo.png"
+        alt="Rural Area Development Society (RADS) official logo"
+        className="h-11 w-11 shrink-0 object-contain drop-shadow-sm transition-transform group-hover:scale-105"
+      />
       <span className="flex flex-col leading-none">
         <span
           className={`text-lg font-extrabold tracking-tight ${

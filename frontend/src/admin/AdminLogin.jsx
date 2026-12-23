@@ -70,7 +70,7 @@ export default function AdminLogin() {
       <section className="flex items-center justify-center p-5 sm:p-8">
         <div className="w-full max-w-md">
           <div className="mb-10 lg:hidden">
-            <AdminBrand compact />
+            <AdminBrand dark />
           </div>
           <div className="rounded-3xl border border-navy-100 bg-white p-6 shadow-card sm:p-8">
             <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-orange-50 text-orange-600">

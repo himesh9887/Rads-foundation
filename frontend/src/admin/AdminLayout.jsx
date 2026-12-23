@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { BarChart3, CalendarDays, FilePenLine, HandCoins, Image, LayoutDashboard, LogOut, MailQuestion, Menu, ReceiptText, Settings, UserRound, Users, WalletCards, X } from "lucide-react";
+import { BarChart3, CalendarDays, FilePenLine, HandCoins, IdCard, Image, LayoutDashboard, LogOut, MailQuestion, Menu, ReceiptText, Settings, UserRound, Users, WalletCards, X } from "lucide-react";
 import { Link, NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
 import AdminBrand from "./components/AdminBrand";
 import { adminApi } from "../services/adminApi";
@@ -14,6 +14,7 @@ const NAV_ITEMS = [
   { to: "/admin/campaigns", label: "Campaigns", icon: HandCoins },
   { to: "/admin/reports", label: "Reports & analytics", icon: BarChart3 },
   { group: "Website management" },
+  { to: "/admin/id-cards", label: "ID Cards", icon: IdCard },
   { to: "/admin/gallery", label: "Gallery", icon: Image },
   { to: "/admin/content", label: "Content", icon: FilePenLine },
   { to: "/admin/events", label: "Events", icon: CalendarDays },
@@ -31,6 +32,7 @@ const TITLES = {
   "/admin/receipts": "Invoices & receipts",
   "/admin/donors": "Donors",
   "/admin/gallery": "Gallery",
+  "/admin/id-cards": "ID Card Generator",
   "/admin/content": "Content management",
   "/admin/profile": "My profile",
   "/admin/campaigns": "Campaigns", "/admin/events": "Events", "/admin/programs": "Programs", "/admin/enquiries": "Contact enquiries", "/admin/reports": "Reports & analytics", "/admin/settings": "Settings", "/admin/activity-logs": "Activity logs",
